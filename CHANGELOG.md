@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 ### ⚡ Improved
 - Log uploads are batched by time: pending logs go together every 10 s, or at once when 50 are waiting. A failed call shortens the wait to 2 s. A 50-call sync now costs 1 extra request instead of up to 50.
+- Body truncation counts UTF-8 bytes in place instead of encoding the whole body first, so a large response is no longer copied just to be measured. The cut now always lands on a character boundary (no trailing `�`), and the marker states the bytes actually kept.
 - Pending logs are sent right away when the app goes to the background or closes, and when a crash is captured, so the API calls that led to a crash arrive with it. If the process dies first, they are on disk and go on the next launch.
 
 ### 🐛 Fixed

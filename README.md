@@ -23,7 +23,7 @@ That's it. Every Dio request now appears in the inspector, with secrets redacted
 
 ```yaml
 dependencies:
-  api_studio: ^1.2.0
+  api_studio: ^1.4.0
   api_studio_dio: ^1.0.0    # if you use Dio
   # api_studio_http: ^1.0.0 # if you use package:http
 ```

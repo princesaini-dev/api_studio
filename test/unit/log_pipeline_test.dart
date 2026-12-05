@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:api_studio/api_studio.dart';
@@ -47,6 +48,8 @@ class _LegacyBackendClient extends SimpleHttpClient {
 }
 
 const _r = RedactionConfig.placeholder;
+
+const _marker = LogPipeline.truncationMarker;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -131,9 +134,31 @@ void main() {
   test('truncate() respects UTF-8 byte limits', () {
     final res = LogPipeline.truncate('é' * 100, 51);
     expect(res.truncated, isTrue);
-    expect(res.value, contains('kept 51 of 200 bytes'));
+    // 51 bytes would split an 'é'; the cut lands on the character boundary.
+    expect(res.value, startsWith('${'é' * 25}\n'));
+    expect(res.value, contains('kept 50 of 200 bytes'));
+    expect(res.value, isNot(contains('\uFFFD')));
     expect(LogPipeline.truncate('short', 64).truncated, isFalse);
     expect(LogPipeline.truncate(null, 64).value, isNull);
+  });
+
+  test('truncate() byte counts match utf8.encode', () {
+    for (final body in [
+      'a' * 300,
+      '😀' * 40 + 'x' * 10,
+      'é€😀a' * 20,
+      'lone \uD800 surrogate ' * 10,
+    ]) {
+      final bytes = utf8.encode(body).length;
+      final res = LogPipeline.truncate(body, 37);
+      expect(res.truncated, isTrue, reason: body);
+      expect(res.value, contains('of $bytes bytes]'), reason: body);
+      final kept = res.value!.split('\n$_marker').first;
+      expect(utf8.encode(kept).length, lessThanOrEqualTo(37), reason: body);
+      expect(body.startsWith(kept), isTrue, reason: body);
+      // Exactly at the limit is not truncated.
+      expect(LogPipeline.truncate(body, bytes).truncated, isFalse);
+    }
   });
 
   test('binary bodies become a placeholder', () async {

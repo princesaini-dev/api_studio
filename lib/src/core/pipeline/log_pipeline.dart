@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -54,17 +53,46 @@ class LogPipeline {
 
   /// Truncates [body] to at most [maxBytes] UTF-8 bytes, appending a marker
   /// that states how much was kept.
+  ///
+  /// Counts bytes over the UTF-16 code units instead of encoding the body,
+  /// so a multi-megabyte body is not copied just to be measured, and never
+  /// cuts a character in half.
   static ({String? value, bool truncated}) truncate(
       String? body, int maxBytes) {
     if (body == null || maxBytes <= 0) return (value: body, truncated: false);
     // Fast path: a UTF-16 string never encodes to more than 3 bytes per unit.
     if (body.length * 3 <= maxBytes) return (value: body, truncated: false);
-    final bytes = utf8.encode(body);
-    if (bytes.length <= maxBytes) return (value: body, truncated: false);
-    final kept = utf8.decode(bytes.sublist(0, maxBytes), allowMalformed: true);
+
+    var total = 0;
+    var cut = -1; // code-unit index where the kept prefix ends
+    var kept = 0;
+    final n = body.length;
+    for (var i = 0; i < n; i++) {
+      final c = body.codeUnitAt(i);
+      final int size;
+      if (c < 0x80) {
+        size = 1;
+      } else if (c < 0x800) {
+        size = 2;
+      } else if (c >= 0xD800 &&
+          c <= 0xDBFF &&
+          i + 1 < n &&
+          (body.codeUnitAt(i + 1) & 0xFC00) == 0xDC00) {
+        size = 4; // surrogate pair: one 4-byte character
+      } else {
+        size = 3; // includes lone surrogates, encoded as U+FFFD
+      }
+      if (cut < 0 && total + size > maxBytes) {
+        cut = i;
+        kept = total;
+      }
+      total += size;
+      if (size == 4) i++;
+    }
+    if (cut < 0) return (value: body, truncated: false);
     return (
-      value:
-          '$kept\n$truncationMarker: kept $maxBytes of ${bytes.length} bytes]',
+      value: '${body.substring(0, cut)}\n'
+          '$truncationMarker: kept $kept of $total bytes]',
       truncated: true,
     );
   }
