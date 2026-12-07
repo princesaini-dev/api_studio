@@ -21,8 +21,14 @@ class ExportFormats {
       logs.map((redactor ?? ApiStudioRuntime.redactor).redact).toList();
 
   /// API Studio's native JSON export.
-  static String toJson(List<ApiLogEntity> logs, {Redactor? redactor}) {
-    final list = _redact(logs, redactor).map((log) => {
+  static String toJson(List<ApiLogEntity> logs, {Redactor? redactor}) =>
+      const JsonEncoder.withIndent('  ')
+          .convert(toJsonList(logs, redactor: redactor));
+
+  /// The entries of [toJson], before encoding.
+  static List<Map<String, Object?>> toJsonList(List<ApiLogEntity> logs,
+      {Redactor? redactor}) {
+    final list = _redact(logs, redactor).map((log) => <String, Object?>{
           'id': log.id,
           'url': log.url,
           'method': log.methodLabel,
@@ -41,7 +47,7 @@ class ExportFormats {
           'parentId': log.parentId,
           'isTruncated': log.isTruncated,
         });
-    return const JsonEncoder.withIndent('  ').convert(list.toList());
+    return list.toList();
   }
 
   /// Human-readable plain-text export.

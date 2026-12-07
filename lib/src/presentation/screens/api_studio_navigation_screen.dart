@@ -52,7 +52,8 @@ class _ApiStudioNavigationScreenState extends State<ApiStudioNavigationScreen> {
     _kLogsTab,
     if (ApiStudioRuntime.features.contains(ApiStudioFeature.performance))
       _kPerformanceTab,
-    if (ApiStudioRuntime.features.contains(ApiStudioFeature.fileExplorer))
+    if (ApiStudioRuntime.features.contains(ApiStudioFeature.fileExplorer) &&
+        !ApiStudioRuntime.isEndUser)
       _kFilesTab,
   ];
 
@@ -113,7 +114,8 @@ class _ApiStudioNavigationScreenState extends State<ApiStudioNavigationScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _DashboardStrip(theme: theme, onTap: _openDashboard),
+            if (!ApiStudioRuntime.isEndUser)
+              _DashboardStrip(theme: theme, onTap: _openDashboard),
             if (_tabs.length > 1) ...[
               const SizedBox(height: Dimensions.sm),
               _FloatingBottomNav(

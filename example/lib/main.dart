@@ -36,7 +36,9 @@ Future<void> main() async {
   // One call configures everything. `enabled` defaults to kDebugMode, so
   // API Studio is a no-op in release builds unless you opt in.
   await ApiStudio.initialize(
-    apiKey: null, // add your apistudio.cloud key to enable cloud logging
+    // Cloud logging is off unless you pass your apistudio.cloud key:
+    // flutter run --dart-define=API_STUDIO_KEY=<your key>
+    apiKey: const String.fromEnvironment('API_STUDIO_KEY'),
     // Optional built-in client used by the "Built-in client" demos below.
     baseUrl: 'https://jsonplaceholder.typicode.com',
     enableConnectivityStream: true,

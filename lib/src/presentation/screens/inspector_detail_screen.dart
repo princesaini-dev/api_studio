@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/constants/app_strings.dart';
+import '../../core/runtime/api_studio_runtime.dart';
 import '../../domain/entities/api_log_entity.dart';
 import '../../services/di_service.dart';
 import '../../theme/api_inspector_theme.dart';
@@ -178,58 +179,61 @@ class _DetailView extends StatelessWidget {
         ),
       ),
       actions: [
-        IconButton(
-          icon: Icon(Icons.terminal_rounded,
-              color: theme.textSecondaryColor, size: Dimensions.iconMd),
-          tooltip: AppStrings.copyCurl,
-          onPressed: () => CurlPreviewSheet.show(context, log),
-        ),
-        IconButton(
-          icon: Icon(Icons.edit_rounded,
-              color: theme.primaryColor, size: Dimensions.iconMd),
-          tooltip: AppStrings.editAndRun,
-          onPressed: () => Navigator.of(context).push(
-            EditRunScreen.route(log: log),
+        // End users get a read-only view: no replay, cURL or deleting.
+        if (!ApiStudioRuntime.isEndUser) ...[
+          IconButton(
+            icon: Icon(Icons.terminal_rounded,
+                color: theme.textSecondaryColor, size: Dimensions.iconMd),
+            tooltip: AppStrings.copyCurl,
+            onPressed: () => CurlPreviewSheet.show(context, log),
           ),
-        ),
-        IconButton(
-          icon: Icon(Icons.delete_outline_rounded,
-              color: theme.textSecondaryColor, size: Dimensions.iconMd),
-          tooltip: AppStrings.deleteLog,
-          onPressed: () async {
-            final confirmed = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                backgroundColor: theme.cardColor,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(Dimensions.radiusLg)),
-                title: Text(AppStrings.confirmDeleteTitle,
-                    style: AppTextStyles.headlineSmall
-                        .copyWith(color: theme.textPrimaryColor)),
-                content: Text(AppStrings.confirmDeleteMessage,
-                    style: AppTextStyles.bodyMedium
-                        .copyWith(color: theme.textSecondaryColor)),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    child: Text(AppStrings.cancel,
-                        style: AppTextStyles.labelLarge
-                            .copyWith(color: theme.textSecondaryColor)),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                    child: Text(AppStrings.delete,
-                        style: AppTextStyles.labelLarge
-                            .copyWith(color: AppColors.error)),
-                  ),
-                ],
-              ),
-            );
-            if (confirmed == true && context.mounted) {
-              unawaited(controller.deleteLog());
-            }
-          },
-        ),
+          IconButton(
+            icon: Icon(Icons.edit_rounded,
+                color: theme.primaryColor, size: Dimensions.iconMd),
+            tooltip: AppStrings.editAndRun,
+            onPressed: () => Navigator.of(context).push(
+              EditRunScreen.route(log: log),
+            ),
+          ),
+          IconButton(
+            icon: Icon(Icons.delete_outline_rounded,
+                color: theme.textSecondaryColor, size: Dimensions.iconMd),
+            tooltip: AppStrings.deleteLog,
+            onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  backgroundColor: theme.cardColor,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Dimensions.radiusLg)),
+                  title: Text(AppStrings.confirmDeleteTitle,
+                      style: AppTextStyles.headlineSmall
+                          .copyWith(color: theme.textPrimaryColor)),
+                  content: Text(AppStrings.confirmDeleteMessage,
+                      style: AppTextStyles.bodyMedium
+                          .copyWith(color: theme.textSecondaryColor)),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: Text(AppStrings.cancel,
+                          style: AppTextStyles.labelLarge
+                              .copyWith(color: theme.textSecondaryColor)),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: Text(AppStrings.delete,
+                          style: AppTextStyles.labelLarge
+                              .copyWith(color: AppColors.error)),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true && context.mounted) {
+                unawaited(controller.deleteLog());
+              }
+            },
+          ),
+        ],
         const SizedBox(width: Dimensions.xs),
       ],
       bottom: TabBar(
@@ -331,27 +335,28 @@ class _OverviewTab extends StatelessWidget {
         const SizedBox(height: Dimensions.lg),
 
         // Action buttons
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.terminal_rounded, size: 16),
-                label: const Text(AppStrings.copyCurl),
-                onPressed: () => CurlPreviewSheet.show(context, log),
-              ),
-            ),
-            const SizedBox(width: Dimensions.sm),
-            Expanded(
-              child: FilledButton.icon(
-                icon: const Icon(Icons.edit_rounded, size: 16),
-                label: const Text(AppStrings.editAndRun),
-                onPressed: () => Navigator.of(context).push(
-                  EditRunScreen.route(log: log),
+        if (!ApiStudioRuntime.isEndUser)
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.terminal_rounded, size: 16),
+                  label: const Text(AppStrings.copyCurl),
+                  onPressed: () => CurlPreviewSheet.show(context, log),
                 ),
               ),
-            ),
-          ],
-        ),
+              const SizedBox(width: Dimensions.sm),
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.edit_rounded, size: 16),
+                  label: const Text(AppStrings.editAndRun),
+                  onPressed: () => Navigator.of(context).push(
+                    EditRunScreen.route(log: log),
+                  ),
+                ),
+              ),
+            ],
+          ),
         const SizedBox(height: Dimensions.lg),
       ],
     );

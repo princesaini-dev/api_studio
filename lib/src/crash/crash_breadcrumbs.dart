@@ -1,10 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import '../domain/entities/api_log_entity.dart';
+import '../trail/activity_trail.dart';
 
 /// Ring buffer of what happened before a crash: API calls, screen changes
 /// and manual notes. Attached to every crash report so the portal can show
 /// "the checkout API returned 500, then the app crashed".
+///
+/// Every breadcrumb is also handed to the [ActivityTrail], which keeps it on
+/// disk for support reports when it is turned on.
 ///
 /// Only already-redacted data is recorded (API calls come from
 /// `LogPipeline` after redaction, and never include query strings or
@@ -42,6 +46,13 @@ class CrashBreadcrumbs {
         _items.removeRange(0, _items.length - maxBreadcrumbs);
       }
     } catch (_) {}
+    ActivityTrail.record(
+      category: category,
+      message: message,
+      level: level,
+      data: data,
+      timestamp: timestamp,
+    );
   }
 
   /// Records a captured (already redacted) API call.
@@ -73,7 +84,11 @@ class CrashBreadcrumbs {
   static void debugReset() => _items.clear();
 }
 
-/// Records screen changes as crash breadcrumbs.
+/// Records screen changes as crash breadcrumbs and in the activity trail,
+/// and tells the trail which screen taps and API calls happen on.
+///
+/// Only routes with a name (`RouteSettings.name`) count as screens;
+/// dialogs and bottom sheets without one are skipped.
 ///
 /// ```dart
 /// MaterialApp(navigatorObservers: [ApiStudioNavigatorObserver()])
@@ -94,6 +109,7 @@ class ApiStudioNavigatorObserver extends NavigatorObserver {
   void _record(String action, Route<dynamic>? to, Route<dynamic>? from) {
     final toName = _name(to);
     if (toName == null) return; // dialogs, sheets and API Studio's own pages
+    ActivityTrail.currentScreen = toName;
     CrashBreadcrumbs.add(
       category: 'navigation',
       message: '$action → $toName',

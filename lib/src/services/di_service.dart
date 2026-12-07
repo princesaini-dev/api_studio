@@ -152,9 +152,13 @@ class DiService {
         runRequestUseCase: RunRequestUseCase(_repository),
       );
 
-  static ExportController createExportController() => ExportController(
-        exportService: ExportService(repository: _repository),
-      );
+  static ExportController createExportController() =>
+      ExportController(exportService: exportService);
+
+  static ExportService get exportService {
+    assert(_initialized, 'DiService.init() must be called before use');
+    return ExportService(repository: _repository);
+  }
 
   static SaveLogUseCase get saveLogUseCase => SaveLogUseCase(_repository);
 

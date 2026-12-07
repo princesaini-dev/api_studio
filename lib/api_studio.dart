@@ -7,6 +7,7 @@ export 'src/core/errors/exceptions.dart' hide NetworkException;
 export 'src/core/errors/failures.dart';
 // Privacy
 export 'src/core/redaction/redaction_config.dart';
+export 'src/core/runtime/api_studio_audience.dart';
 export 'src/core/runtime/api_studio_feature.dart';
 export 'src/core/utils/curl_generator.dart';
 export 'src/core/utils/file_type_helper.dart';
@@ -49,3 +50,6 @@ export 'src/presentation/screens/performance_inspector_screen.dart';
 export 'src/theme/api_inspector_theme.dart';
 export 'src/theme/api_inspector_theme_data.dart';
 export 'src/theme/app_colors.dart';
+// Activity trail & support reports
+export 'src/trail/activity_trail_config.dart';
+export 'src/trail/support_report.dart' show ApiStudioSupportReport;

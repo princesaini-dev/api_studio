@@ -8,6 +8,7 @@ Map<String, Object?> describeDevice() {
       'os_version': Platform.operatingSystemVersion,
       'locale': Platform.localeName,
       'dart_version': Platform.version.split(' ').first,
+      'processors': Platform.numberOfProcessors,
     };
   } catch (_) {
     return const {};

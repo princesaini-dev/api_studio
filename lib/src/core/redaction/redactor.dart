@@ -91,6 +91,20 @@ class Redactor {
     return body;
   }
 
+  /// Redacts sensitive keys in any JSON-like value (maps and lists,
+  /// recursively). Other values are returned as they are.
+  Object? redactValue(Object? value) {
+    if (_bodyKeys.isEmpty) return value;
+    return _redactValue(value).value;
+  }
+
+  /// Scrubs `"key": value` pairs with a sensitive key out of free text,
+  /// e.g. an exception message that quotes a JSON response.
+  String redactText(String text) {
+    if (_bodyKeys.isEmpty || !text.contains('"')) return text;
+    return _scrubJsonLike(text);
+  }
+
   Map<String, dynamic> _redactMap(Map<String, dynamic> map) {
     final result = _redactValue(map);
     return result.changed

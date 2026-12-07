@@ -28,4 +28,8 @@ class HiveConstants {
   /// install's random id (used to count affected users).
   static const String crashQueueBoxName = 'api_studio_crash_queue';
   static const String installIdKey = '__install_id';
+
+  /// Box holding the activity trail (screens, taps, API calls, crashes)
+  /// used to build support reports.
+  static const String activityTrailBoxName = 'api_studio_activity_trail';
 }

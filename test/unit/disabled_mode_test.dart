@@ -6,6 +6,8 @@ import 'package:api_studio/src/api_client/core/api_studio_performance_uploader.d
 import 'package:api_studio/src/api_client/core/api_studio_remote_logger.dart';
 import 'package:api_studio/src/services/di_service.dart';
 import 'package:api_studio/src/services/performance_monitor.dart';
+import 'package:api_studio/src/trail/activity_trail.dart';
+import 'package:api_studio/src/trail/tap_tracker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,6 +47,7 @@ void main() {
           enablePerformanceMonitoring: true,
           enableConnectivityStream: true,
           enableFailedApiStream: true,
+          activityTrail: const ActivityTrailConfig(),
         );
         await ApiStudio.log(
           url: 'https://api.example.com/fail',
@@ -54,7 +57,10 @@ void main() {
           errorMessage: 'boom',
         );
         ApiStudio.startPerformanceMonitoring();
+        ApiStudio.addBreadcrumb('note');
         await ApiStudio.flush();
+        expect(await ApiStudio.buildSupportReport(), isNull);
+        expect(await ApiStudio.shareSupportReport(), isFalse);
       },
       zoneSpecification: ZoneSpecification(
         createTimer: (self, parent, zone, duration, f) {
@@ -90,6 +96,11 @@ void main() {
 
     // Nothing reached the logging pipeline.
     expect(logged, isEmpty);
+
+    // No activity trail: no pointer route, nothing recorded.
+    expect(ApiStudio.isActivityTrailEnabled, isFalse);
+    expect(TapTracker.isActive, isFalse);
+    expect(ActivityTrail.entries(), isEmpty);
     ApiStudio.debugLogListener = null;
   });
 

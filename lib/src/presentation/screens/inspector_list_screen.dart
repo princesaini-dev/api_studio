@@ -17,6 +17,7 @@ import '../states/inspector_list_state.dart';
 import '../widgets/filter_chip_bar.dart';
 import '../widgets/log_card.dart';
 import '../widgets/search_bar_widget.dart';
+import '../widgets/support_report_dialog.dart';
 import 'inspector_detail_screen.dart';
 
 class InspectorListScreen extends StatefulWidget {
@@ -166,7 +167,7 @@ class _InspectorListViewState extends State<_InspectorListView> {
           animation: widget.listController,
           builder: (context, child) {
             final logs = widget.listController.state.logs;
-            return logs.isNotEmpty
+            return logs.isNotEmpty && !ApiStudioRuntime.isEndUser
                 ? IconButton(
                     icon: Icon(Icons.delete_sweep_outlined,
                         color: theme.textSecondaryColor,
@@ -177,64 +178,101 @@ class _InspectorListViewState extends State<_InspectorListView> {
                 : const SizedBox.shrink();
           },
         ),
-        PopupMenuButton<String>(
-          icon: Icon(Icons.ios_share_rounded,
-              color: theme.textSecondaryColor, size: Dimensions.iconMd),
-          tooltip: AppStrings.exportLogs,
-          color: theme.cardColor,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Dimensions.radiusMd)),
-          onSelected: (v) {
-            if (v == 'json') widget.exportController.exportAsJson();
-            if (v == 'txt') widget.exportController.exportAsTxt();
-            if (v == 'har') widget.exportController.exportAsHar();
-            if (v == 'postman') widget.exportController.exportAsPostman();
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(
-                value: 'json',
-                child: Row(
-                  children: [
-                    const Icon(Icons.data_object_rounded,
-                        size: 16, color: AppColors.primary),
-                    const SizedBox(width: Dimensions.sm),
-                    Text(AppStrings.exportAsJson,
-                        style: AppTextStyles.bodyMedium
-                            .copyWith(color: theme.textPrimaryColor)),
-                  ],
-                )),
-            PopupMenuItem(
-                value: 'txt',
-                child: Row(
-                  children: [
-                    Icon(Icons.text_snippet_outlined,
-                        size: 16, color: theme.textSecondaryColor),
-                    const SizedBox(width: Dimensions.sm),
-                    Text(AppStrings.exportAsTxt,
-                        style: AppTextStyles.bodyMedium
-                            .copyWith(color: theme.textPrimaryColor)),
-                  ],
-                )),
-            for (final (value, icon, label) in [
-              ('har', Icons.archive_outlined, AppStrings.exportAsHar),
-              ('postman', Icons.send_outlined, AppStrings.exportAsPostman),
-            ])
+        if (ApiStudioRuntime.isEndUser)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Dimensions.xs),
+            child: FilledButton.icon(
+              key: const Key('apiStudioSendReport'),
+              icon: const Icon(Icons.send_rounded, size: 16),
+              label: const Text(AppStrings.sendReport),
+              onPressed: () => _sendReport(context, theme),
+            ),
+          )
+        else
+          PopupMenuButton<String>(
+            icon: Icon(Icons.ios_share_rounded,
+                color: theme.textSecondaryColor, size: Dimensions.iconMd),
+            tooltip: AppStrings.exportLogs,
+            color: theme.cardColor,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Dimensions.radiusMd)),
+            onSelected: (v) {
+              if (v == 'report') _sendReport(context, theme);
+              if (v == 'json') widget.exportController.exportAsJson();
+              if (v == 'txt') widget.exportController.exportAsTxt();
+              if (v == 'har') widget.exportController.exportAsHar();
+              if (v == 'postman') widget.exportController.exportAsPostman();
+            },
+            itemBuilder: (_) => [
               PopupMenuItem(
-                  value: value,
+                  value: 'report',
                   child: Row(
                     children: [
-                      Icon(icon, size: 16, color: theme.textSecondaryColor),
+                      const Icon(Icons.bug_report_outlined,
+                          size: 16, color: AppColors.primary),
                       const SizedBox(width: Dimensions.sm),
-                      Text(label,
+                      Text(AppStrings.shareProblemReport,
                           style: AppTextStyles.bodyMedium
                               .copyWith(color: theme.textPrimaryColor)),
                     ],
                   )),
-          ],
-        ),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                  value: 'json',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.data_object_rounded,
+                          size: 16, color: AppColors.primary),
+                      const SizedBox(width: Dimensions.sm),
+                      Text(AppStrings.exportAsJson,
+                          style: AppTextStyles.bodyMedium
+                              .copyWith(color: theme.textPrimaryColor)),
+                    ],
+                  )),
+              PopupMenuItem(
+                  value: 'txt',
+                  child: Row(
+                    children: [
+                      Icon(Icons.text_snippet_outlined,
+                          size: 16, color: theme.textSecondaryColor),
+                      const SizedBox(width: Dimensions.sm),
+                      Text(AppStrings.exportAsTxt,
+                          style: AppTextStyles.bodyMedium
+                              .copyWith(color: theme.textPrimaryColor)),
+                    ],
+                  )),
+              for (final (value, icon, label) in [
+                ('har', Icons.archive_outlined, AppStrings.exportAsHar),
+                ('postman', Icons.send_outlined, AppStrings.exportAsPostman),
+              ])
+                PopupMenuItem(
+                    value: value,
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 16, color: theme.textSecondaryColor),
+                        const SizedBox(width: Dimensions.sm),
+                        Text(label,
+                            style: AppTextStyles.bodyMedium
+                                .copyWith(color: theme.textPrimaryColor)),
+                      ],
+                    )),
+            ],
+          ),
         const SizedBox(width: Dimensions.xs),
       ],
     );
+  }
+
+  Future<void> _sendReport(
+      BuildContext context, ApiInspectorThemeData theme) async {
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    final note = await showSupportReportDialog(context, theme);
+    if (note == null) return;
+    await widget.exportController
+        .shareSupportReport(note: note.isEmpty ? null : note, origin: origin);
   }
 
   void _confirmClear(BuildContext context, ApiInspectorThemeData theme) {

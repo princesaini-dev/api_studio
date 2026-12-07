@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.4.1
+
+### ✨ Added: problem reports from your users, no API key needed
+- **Activity trail.** `ApiStudio.initialize(activityTrail: const ActivityTrailConfig())` keeps an on-device timeline of screens (`ApiStudioNavigatorObserver`), taps, API calls, app pause/resume and crashes, across launches: 2,000 entries or 7 days by default. Nothing leaves the device until the user shares a report. `ApiStudio.clearActivityTrail()` deletes it (e.g. on sign-out); `ApiStudio.isActivityTrailEnabled` tells whether it is on.
+- **Automatic tap tracking**, with no widget changes: buttons, list tiles, text fields, chips, switches, `InkWell` / `GestureDetector`, labelled by `Semantics(identifier:)`, `ValueKey<String>`, tooltip, field label or visible text (`recordTapText: false` to skip visible text). Typed text is never recorded.
+- **Crashes without the cloud.** With the trail on, uncaught Flutter/Dart errors and `captureException` are recorded locally even without `apiKey` or `enableCrashReporting`.
+- **`ApiStudio.shareSupportReport(note:)`** opens the share sheet with three files:
+  - `.html`: one self-contained page (no scripts, no external files), readable on a phone, printable to PDF;
+  - `.txt`: the same report as plain text;
+  - `.json`: every detail, machine-readable.
+  `ApiStudio.buildSupportReport()` returns them (`html`, `text`, `json`, `findings`) for your own upload.
+- **What a report holds:**
+  - **Key findings** first: crashes, failed API calls grouped by endpoint, successful calls that returned no data (`[]`, `{}`, empty), and launches that stopped while in use without a caught crash (native crash, ANR, out-of-memory kill or force stop) or right after a crash.
+  - **App, build and device:** app version/build/flavor, release/profile/debug, OS and version, locale(s), time zone, screen size, pixel ratio, text scale, dark mode, accessibility settings, CPU count.
+  - **Your own details** from `ActivityTrailConfig(reportContext: () async => {...})` or `extra:` (e.g. last sync time, pending offline records). Any value type works; values are redacted.
+  - **Launches:** start/end, version, crashes and failed calls, last screen, and how each launch ended.
+  - **Screens:** visits, time on screen (background time excluded), taps, API calls (failed) and crashes per screen.
+  - **Timeline** of every recorded event, and every crash with its stack trace.
+  - The **newest 50 API calls**, each with its request and response (headers, query, bodies), redacted. 50 is also the maximum: a larger `maxApiLogs` is lowered to 50.
+- `since:` limits a report to recent activity, e.g. `Duration(hours: 24)`; `sharePositionOrigin:` anchors the share sheet on iPad.
+- **`initialize(audience: ApiStudioAudience.endUser)`** for screens your users can open (e.g. "Report a problem" in Settings): read-only logs and a **Send report** button; Edit & Run, cURL, deleting logs, the File Explorer and the dashboard link are hidden. Developers get **Share problem report** at the top of the export menu.
+
+### 🔒 Privacy
+- Reports re-apply your `RedactionConfig` to API calls, crash messages and `extra`, breadcrumb data and your own details. Every value on the HTML page is escaped, so a response body cannot inject markup.
+- A second `initialize()` without `activityTrail` now warns that the trail is off for the rest of the launch.
+
 ## 1.4.0
 
 ### ⚡ Improved

@@ -12,6 +12,7 @@ import '../core/constants/app_constants.dart';
 import '../core/constants/hive_constants.dart';
 import '../core/utils/uuid_generator.dart';
 import '../data/datasources/hive_storage.dart';
+import '../trail/activity_trail.dart';
 import 'crash_breadcrumbs.dart';
 
 /// Captures uncaught Flutter / Dart errors and reports them to the API
@@ -25,6 +26,8 @@ import 'crash_breadcrumbs.dart';
 /// * The same error is reported at most [maxReportsPerErrorPerSession]
 ///   times per app launch, so an error thrown on every frame cannot flood
 ///   the queue or the backend.
+/// * With `recordLocally`, errors are also written to the [ActivityTrail]
+///   for support reports. That needs no API key.
 /// * Never throws into the app.
 class ApiStudioCrashReporter {
   ApiStudioCrashReporter._();
@@ -40,6 +43,7 @@ class ApiStudioCrashReporter {
 
   static String? _apiKey;
   static bool _enabled = false;
+  static bool _recordLocally = false;
   static bool _installed = false;
   static FlutterExceptionHandler? _previousFlutterHandler;
   static ErrorCallback? _previousPlatformHandler;
@@ -53,18 +57,32 @@ class ApiStudioCrashReporter {
   static int _failures = 0;
   static final Map<String, int> _sentPerError = {};
 
-  /// Whether crash reporting is on and an API key is configured.
+  /// Whether crash reporting is on and an API key is configured, i.e.
+  /// reports are uploaded.
   static bool get isEnabled => _enabled && _apiKey != null;
+
+  /// Whether errors are captured at all: uploaded ([isEnabled]), written to
+  /// the activity trail, or both.
+  static bool get isCapturing => isEnabled || _recordLocally;
 
   @visibleForTesting
   static int get pendingCount => _box?.length ?? _memoryQueue.length;
 
   /// Turns crash reporting on or off. Installs the global handlers the
-  /// first time it is enabled and restores the previous ones when disabled.
-  static void configure({required String? apiKey, required bool enabled}) {
+  /// first time it captures anything and restores the previous ones when
+  /// it stops.
+  ///
+  /// [enabled] with an [apiKey] uploads reports; [recordLocally] writes
+  /// them to the activity trail. Either one installs the handlers.
+  static void configure({
+    required String? apiKey,
+    required bool enabled,
+    bool recordLocally = false,
+  }) {
     _apiKey = (apiKey != null && apiKey.trim().isNotEmpty) ? apiKey : null;
     _enabled = enabled;
-    if (isEnabled) {
+    _recordLocally = recordLocally;
+    if (isCapturing) {
       _install();
     } else {
       _uninstall();
@@ -161,7 +179,7 @@ class ApiStudioCrashReporter {
     Map<String, Object?>? extra,
     List<String>? fingerprint,
   }) {
-    if (!isEnabled) return;
+    if (!isCapturing) return;
     try {
       final payload = buildPayload(
         error,
@@ -177,6 +195,9 @@ class ApiStudioCrashReporter {
       final sent = _sentPerError[key] ?? 0;
       if (sent >= maxReportsPerErrorPerSession) return;
       _sentPerError[key] = sent + 1;
+
+      if (_recordLocally) ActivityTrail.recordCrash(payload);
+      if (!isEnabled) return;
 
       unawaited(_enqueue(jsonEncode(payload)).then((_) => upload()));
       // The API calls that led here are usually still waiting for their
@@ -377,6 +398,7 @@ class ApiStudioCrashReporter {
     _uninstall();
     _apiKey = null;
     _enabled = false;
+    _recordLocally = false;
     _memoryQueue.clear();
     _box = null;
     _installId = null;

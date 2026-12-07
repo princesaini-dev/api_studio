@@ -23,7 +23,7 @@ That's it. Every Dio request now appears in the inspector, with secrets redacted
 
 ```yaml
 dependencies:
-  api_studio: ^1.4.0
+  api_studio: ^1.4.1
   api_studio_dio: ^1.0.0    # if you use Dio
   # api_studio_http: ^1.0.0 # if you use package:http
 ```
@@ -69,6 +69,7 @@ Using something else (Chopper, GraphQL, gRPC-web, a custom client)? Call [`ApiSt
 | Add-on: read-only File Explorer for the app sandbox | opt-in |
 | Optional cloud dashboard: [apistudio.cloud](https://apistudio.cloud/), with crash-safe batched upload and session/device/build/tester context | ✅ |
 | Connectivity and failed-API streams, Slack/callback alerts on failures | ✅ |
+| **Problem reports** without a cloud account: screens, taps, API calls and crashes in one shareable timeline | opt-in |
 | Release-safe: no-op by default outside debug builds | ✅ |
 
 <p align="center">
@@ -112,6 +113,85 @@ Want shake-to-open? API Studio deliberately doesn't depend on a sensors plugin. 
 ### 📤 Export logs
 
 From the inspector's share menu: **JSON**, **TXT**, **HAR** (open in Chrome DevTools, Charles, Proxyman, Insomnia…) or **Postman collection**. Exports always re-apply your redaction rules, and are built on a background isolate so large exports don't freeze the app.
+
+### 🆘 Problem reports from your users (no API key)
+
+Let a user who hit a bug send you what happened: the screens they visited, what they tapped, every API call and any crash, in order. Everything stays on the device until they share it, and no API key or cloud account is needed.
+
+```dart
+await ApiStudio.initialize(
+  enabled: true,                                  // also in release builds
+  activityTrail: ActivityTrailConfig(             // record screens, taps, crashes
+    reportContext: () async => {                  // your own details (optional)
+      'last_sync': await syncStore.lastSyncTime(),
+      'pending_orders': await db.pendingOrderCount(),
+    },
+  ),
+  audience: ApiStudioAudience.endUser,            // read-only screens for users
+  appVersion: '2.3.0', appBuild: '45',            // shown in every report
+);
+
+MaterialApp(navigatorObservers: [ApiStudioNavigatorObserver()]); // screens
+
+// A "Report a problem" button in your Settings screen:
+await ApiStudio.shareSupportReport(note: userDescription);
+// or let them look first: ApiStudio.showNavigation(context) → "Send report"
+```
+
+The share sheet gets three files:
+
+- **`api_studio_report_<time>.html`** to read: one self-contained page (no scripts, no external files) that opens in any browser on a phone or computer and prints to PDF. Key findings, app and device details, launches, screens, a colour-coded timeline, crashes with stack traces and failed calls with headers and bodies. Everything in it is HTML-escaped and redacted.
+- **`api_studio_report_<time>.txt`**, the same report as plain text: app, device and user, then per-screen numbers such as
+
+  ```
+  Screen      Visits  Time      Taps  API calls (failed)  Crashes
+  OrderRoute       3  4m 12s      17  9 (2)               1
+  HomeRoute        2  1m 05s       6  4 (0)               0
+  ```
+
+  then a timeline such as
+
+  ```
+  --- App launch 1a2b3c4d (current) ---
+  2026-12-07 10:40:01.004  SCREEN  push → OrderRoute
+  2026-12-07 10:40:03.441  TAP     Tapped "Place order" (ElevatedButton)  @OrderRoute
+  2026-12-07 10:40:03.802  API ✗   POST https://api.example.com/orders 500 · 812 ms  @OrderRoute
+  2026-12-07 10:40:04.010  CRASH   StateError: Bad state: cart is empty  @OrderRoute
+  ```
+
+  followed by each crash's stack trace and each failed call's headers and bodies.
+- **`api_studio_report_<time>.json`** with every detail, including the full (redacted) API calls.
+
+A report carries the **newest 50 API calls**, each with its request (headers, query, body) and response (headers, body), redacted. That is also the most it will carry: a larger `maxApiLogs` is lowered to 50. Older calls still appear in the timeline and key findings (method, URL, status, error), without bodies.
+
+What the trail records:
+
+| Event | How |
+|---|---|
+| Screens | `ApiStudioNavigatorObserver`, for routes with a `RouteSettings.name` |
+| Taps | Automatic, no widget changes: buttons, list tiles, text fields, chips, switches, `InkWell`/`GestureDetector`. Labelled by `Semantics(identifier:)`, a `ValueKey<String>`, the tooltip, the field's label or the visible text. Never what the user typed. |
+| API calls | Every captured request (method, URL without query string, status, duration, error) |
+| Crashes | Uncaught Flutter and Dart errors, and `ApiStudio.captureException`, with stack traces. No `apiKey` or `enableCrashReporting` needed. |
+| App lifecycle | Started, paused, resumed |
+| Your notes | `ApiStudio.addBreadcrumb('Order 42 saved offline', category: 'sync')` |
+
+Every report starts with **key findings**, so support sees the problem before reading the timeline:
+
+```
+=== KEY FINDINGS ===
+• Crash: StateError: Bad state: cart is empty on OrderRoute at 2026-12-07 10:40:04.010
+• App stopped while in use at 2026-12-06 18:02:11.400 on SyncRoute (launch 9f8e7d6c): no crash was caught, so likely a native crash, ANR, out-of-memory kill or force stop.
+• POST https://api.example.com/orders → 500 failed ×3, last at 2026-12-07 10:40:03.802: Internal Server Error
+• GET https://api.example.com/outlets → 200 returned no data, last at 2026-12-07 10:39:12.120
+```
+
+then **app details** (from `reportContext` / `extra`), **device & build** (OS and version, locale, time zone, screen size, text scale, dark mode, accessibility settings, CPU count, release/profile/debug build, app version, build and flavor), **launches** (start and end time, version, crashes and failed calls, and whether each launch went to the background normally or stopped while in use), **screens**, the **timeline**, every **crash** with its stack trace, and every **failed API call** with headers and bodies.
+
+It is kept across launches (2,000 entries or 7 days by default), so a crash that closed the app is still in the next report. Pass `since:` to send only recent activity, e.g. `shareSupportReport(since: const Duration(hours: 24))`. Tune it with `ActivityTrailConfig(maxEntries:, maxAge:, trackTaps:, recordTapText:, trackAppLifecycle:)`. Set `recordTapText: false` if your list items show personal data. Crash messages, crash `extra`, breadcrumb data and `reportContext` values are redacted with your `RedactionConfig` keys when the report is built. To upload the report through your own backend instead, use `ApiStudio.buildSupportReport()`, which returns the `json` and `text`.
+
+`ApiStudioAudience.endUser` makes the screens safe to put in front of users: logs are read-only, **Send report** replaces the export menu, and Edit & Run, cURL, deleting logs, the File Explorer and the dashboard link are hidden. In developer builds the same report is under the export menu as **Share problem report**.
+
+> ⚠️ With `enabled: true` in a release build, every user's device keeps the redacted API calls (bodies included) and the trail. Add your own sensitive keys to `RedactionConfig`, lower `maxStoredLogs` / `maxBodyBytes`, or pass `includeBodies: false` to `shareSupportReport`.
 
 ### 🧩 Add-ons
 
@@ -213,6 +293,8 @@ When cloud upload is on (`apiKey`), each uploaded log also carries a random per-
 |---|---|
 | Local storage on the device (`hive_ce`, unencrypted, `<app documents>/api_studio`; bodies in a separate box read only when a log is opened) | Whenever API Studio is enabled |
 | Upload queue on the device (same folder) holding redacted logs not yet accepted by the cloud, at most 1,000 | Only if you pass `apiKey` |
+| Activity trail on the device (same folder): screen names, tap labels, API call summaries, crash stack traces, at most 2,000 entries / 7 days by default | Only if you pass `activityTrail` |
+| Wherever the user shares a problem report | Only when they tap **Send report** (or you call `shareSupportReport`) |
 | [apistudio.cloud](https://apistudio.cloud/) | Only if you pass `apiKey` |
 | Slack / your callback | Only if you configure `notificationConfig`, and only for failed requests. The Slack webhook URL is compiled into your app, so use it only in internal builds |
 

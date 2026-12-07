@@ -16,6 +16,14 @@ class AppStrings {
   static const String fileExplorerDisabled =
       'File Explorer is only available while API Studio is enabled.';
   static const String exportAsPostman = 'Export as Postman collection';
+  static const String sendReport = 'Send report';
+  static const String shareProblemReport = 'Share problem report';
+  static const String reportDialogTitle = 'Report a problem';
+  static const String reportDialogMessage =
+      'We will attach the screens you visited, what you tapped, the app\'s '
+      'network calls and any crashes. You choose where to send it.';
+  static const String reportNoteHint = 'What went wrong? (optional)';
+  static const String send = 'Send';
 
   // Search
   static const String searchHint = 'Search by URL or endpoint…';

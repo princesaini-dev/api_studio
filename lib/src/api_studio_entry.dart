@@ -9,6 +9,7 @@ import 'api_client/core/api_studio_remote_logger.dart';
 import 'core/pipeline/log_entry_builder.dart';
 import 'core/pipeline/log_pipeline.dart';
 import 'core/redaction/redaction_config.dart';
+import 'core/runtime/api_studio_audience.dart';
 import 'core/runtime/api_studio_feature.dart';
 import 'core/runtime/api_studio_runtime.dart';
 import 'crash/crash_breadcrumbs.dart';
@@ -27,6 +28,9 @@ import 'services/failed_api_count_service.dart';
 import 'services/performance_monitor.dart';
 import 'theme/api_inspector_theme.dart';
 import 'theme/api_inspector_theme_data.dart';
+import 'trail/activity_trail.dart';
+import 'trail/activity_trail_config.dart';
+import 'trail/support_report.dart';
 
 /// Entry point for API Studio: configuration, capture and UI.
 ///
@@ -46,6 +50,7 @@ class ApiStudio {
   static AppLifecycleListener? _lifecycleListener;
   static GlobalKey<NavigatorState>? _navigatorKey;
   static bool _isOpen = false;
+  static bool _launchRecorded = false;
 
   /// Whether [initialize] has been called at least once.
   static bool get isInitialized => _isInitialized;
@@ -148,6 +153,18 @@ class ApiStudio {
   /// [navigatorKey] lets [open] and [showFloatingButton] work without a
   /// [BuildContext].
   ///
+  /// [activityTrail] turns on the activity trail: screens (with
+  /// [ApiStudioNavigatorObserver]), taps, API calls, app lifecycle changes
+  /// and crashes are kept on the device, across launches, so a user can
+  /// send them with [shareSupportReport]. Needs no [apiKey]; uncaught errors
+  /// are recorded even without `enableCrashReporting`.
+  ///
+  /// [audience] decides which tools the screens show. Use
+  /// [ApiStudioAudience.endUser] when the screens are reachable by your
+  /// app's users (e.g. "Report a problem" in Settings): logs become
+  /// read-only, **Send report** is the main action, and Edit & Run, cURL,
+  /// deleting logs, the File Explorer and the dashboard link are hidden.
+  ///
   /// [appVersion], [appBuild] and [appFlavor] are attached to logs uploaded
   /// to the cloud portal so you can tell which build a failure came from.
   /// Identify the tester with [setUser].
@@ -175,6 +192,8 @@ class ApiStudio {
     bool enablePerformanceMonitoring = false,
     bool enableCrashReporting = false,
     bool uploadLogs = true,
+    ActivityTrailConfig? activityTrail,
+    ApiStudioAudience audience = ApiStudioAudience.developer,
     NotificationConfig? notificationConfig,
     Duration clientTimeout = const Duration(seconds: 30),
     Map<String, String> clientDefaultHeaders = const {},
@@ -199,10 +218,18 @@ class ApiStudio {
     if (navigatorKey != null) _navigatorKey = navigatorKey;
     if (redaction != null) ApiStudioRuntime.redaction = redaction;
     if (maxBodyBytes != null) ApiStudioRuntime.maxBodyBytes = maxBodyBytes;
+    ApiStudioRuntime.audience = audience;
     ApiStudioRuntime.features = {
       ...?features,
       if (enablePerformanceMonitoring) ApiStudioFeature.performance,
     };
+    if (audience == ApiStudioAudience.endUser &&
+        ApiStudioRuntime.features.contains(ApiStudioFeature.fileExplorer)) {
+      debugPrint('[ApiStudio] The File Explorer is never shown to end users '
+          '(audience: ApiStudioAudience.endUser); ignoring it.');
+      ApiStudioRuntime.features = {...ApiStudioRuntime.features}
+        ..remove(ApiStudioFeature.fileExplorer);
+    }
 
     if (!isOn) {
       _disable();
@@ -224,11 +251,23 @@ class ApiStudio {
       // Never let logging setup affect app startup.
     }
 
+    if (activityTrail == null && ActivityTrail.isEnabled) {
+      debugPrint('[ApiStudio] initialize() was called again without '
+          'activityTrail: the activity trail is now OFF for this launch. '
+          'Pass the same ActivityTrailConfig again to keep it on.');
+    }
+    try {
+      ActivityTrail.configure(activityTrail);
+    } catch (_) {
+      // Never let activity trail setup affect app startup.
+    }
+
     try {
       // Installed before storage so errors thrown during startup are kept.
       ApiStudioCrashReporter.configure(
         apiKey: effectiveApiKey,
         enabled: enableCrashReporting,
+        recordLocally: activityTrail != null,
       );
     } catch (_) {
       // Never let crash reporting setup affect app startup.
@@ -246,6 +285,18 @@ class ApiStudio {
       );
     } catch (e) {
       debugPrint('[ApiStudio] Local storage unavailable: $e');
+    }
+
+    if (activityTrail != null) {
+      await ActivityTrail.attachStorage();
+      if (!_launchRecorded) {
+        _launchRecorded = true;
+        ActivityTrail.record(
+          category: 'app',
+          message: 'App started',
+          data: {...?ApiStudioRemoteLogger.appInfo},
+        );
+      }
     }
 
     if (effectiveApiKey != null) {
@@ -341,6 +392,7 @@ class ApiStudio {
     try {
       ApiStudioRemoteLogger.configure(null);
       ApiStudioCrashReporter.configure(apiKey: null, enabled: false);
+      ActivityTrail.configure(null);
       PerformanceTelemetryUploader.configure(apiKey: null, enabled: false);
       if (PerformanceMonitor.instance.isMonitoring) {
         PerformanceMonitor.instance.stop();
@@ -461,6 +513,11 @@ class ApiStudio {
     ApiInspectorThemeData? theme,
   }) {
     if (!_guardUi('showFileExplorer')) return;
+    if (ApiStudioRuntime.isEndUser) {
+      debugPrint('[ApiStudio] showFileExplorer() ignored: the File Explorer '
+          'is never shown to end users.');
+      return;
+    }
     unawaited(_push(Navigator.of(context), const FileExplorerScreen(), theme));
   }
 
@@ -571,8 +628,9 @@ class ApiStudio {
 
   /// Identifies the tester / signed-in user on logs uploaded to the cloud
   /// portal, so you can filter "everything Priya saw". Call it again after
-  /// sign-in, and with no arguments on sign-out. Only sent when an API key
-  /// is configured; never stored locally.
+  /// sign-in, and with no arguments on sign-out. Sent to the cloud only
+  /// when an API key is configured, and included in support reports;
+  /// never stored on the device.
   static void setUser({String? id, String? name, String? email}) =>
       ApiStudioRemoteLogger.setUser(id: id, name: name, email: email);
 
@@ -610,10 +668,11 @@ class ApiStudio {
     );
   }
 
-  /// Adds a note to the trail attached to the next crash report, e.g.
-  /// `ApiStudio.addBreadcrumb('Tapped Pay', category: 'user')`. API calls
-  /// and (with [ApiStudioNavigatorObserver]) screen changes are recorded
-  /// automatically.
+  /// Adds a note to the trail attached to the next crash report, and to
+  /// the activity trail when it is on, e.g.
+  /// `ApiStudio.addBreadcrumb('Order 42 saved offline', category: 'sync')`.
+  /// API calls, taps and (with [ApiStudioNavigatorObserver]) screen changes
+  /// are recorded automatically.
   static void addBreadcrumb(
     String message, {
     String category = 'log',
@@ -622,6 +681,89 @@ class ApiStudio {
     if (!isEnabled) return;
     CrashBreadcrumbs.add(category: category, message: message, data: data);
   }
+
+  // ── Activity trail & support reports ───────────────────────────────
+
+  /// Whether the activity trail is recording (see `initialize(activityTrail:)`).
+  static bool get isActivityTrailEnabled => ActivityTrail.isEnabled;
+
+  /// Builds a problem report: app, device and user context, the activity
+  /// trail (screens, taps, API calls, crashes; across recent launches) and
+  /// the newest [maxApiLogs] API calls with their request and response,
+  /// redacted. At most 50 API calls are included; a larger [maxApiLogs] is
+  /// lowered to 50. Use it to send the report through your own backend.
+  /// Returns `null` when API Studio is disabled.
+  ///
+  /// [note] is the user's own description of the problem. Bodies longer
+  /// than [maxBodyChars] are cut in the report; [includeBodies] `false`
+  /// leaves them out. [since] limits the report to recent activity, e.g.
+  /// `Duration(hours: 24)`; `null` (the default) sends everything stored.
+  ///
+  /// The report opens with key findings (crashes, failed and empty API
+  /// calls, launches that stopped while in use), then app, build and
+  /// device details, launches, per-screen numbers (visits, time on screen,
+  /// taps, API calls, crashes), the timeline and every API call.
+  ///
+  /// [extra] adds your app's own details for this report, next to
+  /// `ActivityTrailConfig.reportContext`; values are redacted.
+  static Future<ApiStudioSupportReport?> buildSupportReport({
+    String? note,
+    int maxApiLogs = 50,
+    int maxBodyChars = 32 * 1024,
+    bool includeBodies = true,
+    Duration? since,
+    Map<String, Object?>? extra,
+  }) async {
+    if (!isEnabled || !DiService.isInitialized) return null;
+    return DiService.exportService.buildSupportReport(
+      note: note,
+      maxApiLogs: maxApiLogs,
+      maxBodyChars: maxBodyChars,
+      includeBodies: includeBodies,
+      since: since,
+      extra: extra,
+    );
+  }
+
+  /// Builds a problem report (see [buildSupportReport]) and opens the share
+  /// sheet with three files: an `.html` page to read in any browser (and
+  /// print to PDF), a plain `.txt` and a `.json` file
+  /// with every detail. Call it from a "Report a problem" button; the user
+  /// picks email, WhatsApp or any other app.
+  ///
+  /// On iPad, pass [sharePositionOrigin] (the button's rectangle in
+  /// global coordinates) to anchor the share sheet.
+  ///
+  /// Returns `false` when API Studio is disabled or sharing failed.
+  static Future<bool> shareSupportReport({
+    String? note,
+    int maxApiLogs = 50,
+    int maxBodyChars = 32 * 1024,
+    bool includeBodies = true,
+    Duration? since,
+    Map<String, Object?>? extra,
+    Rect? sharePositionOrigin,
+  }) async {
+    if (!isEnabled || !DiService.isInitialized) return false;
+    try {
+      await DiService.exportService.shareSupportReport(
+        note: note,
+        maxApiLogs: maxApiLogs,
+        maxBodyChars: maxBodyChars,
+        includeBodies: includeBodies,
+        since: since,
+        extra: extra,
+        sharePositionOrigin: sharePositionOrigin,
+      );
+      return true;
+    } catch (e) {
+      debugPrint('[ApiStudio] shareSupportReport failed: $e');
+      return false;
+    }
+  }
+
+  /// Deletes the stored activity trail (e.g. on sign-out).
+  static Future<void> clearActivityTrail() => ActivityTrail.clear();
 
   static Future<void> flush() async {
     if (!isEnabled) return;
