@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
 ### ✨ Added
 - **`ApiStudio.reportProblem(context: context)`** lets a user report a problem from any button in your app (e.g. in Settings) without opening API Studio: it asks what went wrong, shows progress while the report is built, then opens the share sheet (**Send**) or saves the PDF to the Downloads folder (**Download**; opens the share sheet where apps cannot write there, e.g. iOS). `context` is optional when `ApiStudio.navigatorKey` is attached.
