@@ -333,7 +333,15 @@ class SupportReportHtml {
           '${data['method'] ?? ''} ${data['url'] ?? ''} → '
               '${status == null || status == 0 ? 'no response' : status}'
               '${data['duration_ms'] != null ? ' · ${data['duration_ms']} ms' : ''}'
-              '${data['error'] != null ? ' · ${data['error']}' : ''}',
+              '${data['error'] != null ? ' · ${data['error']}' : ''}'
+              '${e['no_internet'] == true ? ' · no internet' : ''}',
+        );
+      case 'network':
+        final offline = data['online'] == false;
+        return (
+          offline ? 'Offline' : 'Online',
+          offline ? 'warn' : 'ok',
+          message,
         );
       default:
         return ('${e['category'] ?? 'note'}', 'warn', message);

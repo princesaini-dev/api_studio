@@ -21,6 +21,9 @@ class FakePathProviderPlatform extends PathProviderPlatform {
 
   @override
   Future<String?> getLibraryPath() async => _tempDir.path;
+
+  @override
+  Future<String?> getDownloadsPath() async => '${_tempDir.path}/Downloads';
 }
 
 /// Installs [FakePathProviderPlatform] and returns the temp directory used,

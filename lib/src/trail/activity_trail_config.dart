@@ -34,6 +34,17 @@ class ActivityTrailConfig {
   /// out-of-memory kill) from one closed from the background.
   final bool trackAppLifecycle;
 
+  /// Notes when the internet was missing and when it came back, and
+  /// whether it was working when an API call got no response.
+  ///
+  /// The network is not watched all the time, to save battery. It is
+  /// checked when an API call gets no response and, while offline with the
+  /// app open, every 10 to 60 seconds until it is back. A check opens and
+  /// closes a connection to your API's host, `cloudflare.com` and
+  /// `8.8.8.8`, without sending any data. An outage that no API call ran
+  /// into is noticed only if the device had no network at all.
+  final bool trackConnectivity;
+
   /// Your app's own details, added to every support report under
   /// "APP DETAILS" (`custom` in the JSON), e.g. the signed-in account,
   /// last sync time, pending offline records, feature flags or local
@@ -57,6 +68,7 @@ class ActivityTrailConfig {
     this.trackTaps = true,
     this.recordTapText = true,
     this.trackAppLifecycle = true,
+    this.trackConnectivity = true,
     this.reportContext,
   });
 }

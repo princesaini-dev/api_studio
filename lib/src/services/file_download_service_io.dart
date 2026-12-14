@@ -11,7 +11,8 @@ class FileDownloadService {
     }
 
     if (Platform.isAndroid) {
-      return _downloadAndroid(sourceFile, fileName);
+      return await _saveAndroid(sourceFile, fileName) ??
+          await _downloadViaShare(sourceFile, fileName);
     }
 
     if (Platform.isIOS) {
@@ -22,7 +23,22 @@ class FileDownloadService {
     return _copyFile(sourceFile, fileName, destDir);
   }
 
-  Future<String> _downloadAndroid(File sourceFile, String fileName) async {
+  /// Copies the file to the user's Downloads folder and returns the new
+  /// path. Returns `null` where apps cannot write there (iOS, Android 10
+  /// and older without the storage permission); never opens a share sheet.
+  Future<String?> saveToDownloads(String sourcePath, String fileName) async {
+    final sourceFile = File(sourcePath);
+    if (Platform.isAndroid) return _saveAndroid(sourceFile, fileName);
+    if (Platform.isIOS) return null;
+    try {
+      final dir = await getDownloadsDirectory();
+      return dir == null ? null : await _copyFile(sourceFile, fileName, dir);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> _saveAndroid(File sourceFile, String fileName) async {
     const downloadDirs = [
       '/storage/emulated/0/Download',
       '/storage/emulated/0/Downloads',
@@ -43,7 +59,7 @@ class FileDownloadService {
       }
     }
 
-    return _downloadViaShare(sourceFile, fileName);
+    return null;
   }
 
   Future<Directory> _getDesktopDownloadDirectory() async {

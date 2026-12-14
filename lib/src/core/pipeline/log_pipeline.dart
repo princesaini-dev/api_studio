@@ -9,6 +9,7 @@ import '../../domain/entities/api_log_entity.dart';
 import '../../domain/repositories/api_log_repository.dart';
 import '../../notification/services/notification_service.dart';
 import '../../trail/activity_trail.dart';
+import '../../trail/connectivity_tracker.dart';
 import '../redaction/redactor.dart';
 import '../runtime/api_studio_runtime.dart';
 
@@ -141,6 +142,7 @@ class LogPipeline {
 
     if (ApiStudioCrashReporter.isEnabled || ActivityTrail.isEnabled) {
       CrashBreadcrumbs.addApiCall(entity);
+      ConnectivityTracker.onApiCall(entity);
     }
     if (upload) ApiStudioRemoteLogger.enqueue(entity);
     return entity;

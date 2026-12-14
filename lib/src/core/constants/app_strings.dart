@@ -24,6 +24,12 @@ class AppStrings {
       'network calls and any crashes. You choose where to send it.';
   static const String reportNoteHint = 'What went wrong? (optional)';
   static const String send = 'Send';
+  static const String reportPreparing = 'Preparing…';
+  static const String close = 'Close';
+  static String reportSaved(String fileName) =>
+      'Saved to your Downloads folder: $fileName';
+  static const String reportFailed =
+      'The report could not be prepared. Please try again.';
 
   // Search
   static const String searchHint = 'Search by URL or endpoint…';

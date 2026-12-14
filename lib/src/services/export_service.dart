@@ -13,8 +13,15 @@ import '../core/runtime/api_studio_runtime.dart';
 import '../domain/entities/api_log_entity.dart';
 import '../domain/repositories/api_log_repository.dart';
 import '../trail/activity_trail.dart';
+import '../trail/connectivity_tracker.dart';
+import '../trail/pdf_text_painter.dart';
+import '../trail/pdf_writer.dart';
 import '../trail/support_report.dart';
+import '../trail/support_report_pdf.dart';
 import 'export_formats.dart';
+import 'file_download_service.dart'
+    if (dart.library.io) 'file_download_service_io.dart'
+    if (dart.library.js_interop) 'file_download_service_web.dart';
 
 /// Writes exports to a temporary file and opens the platform share sheet.
 /// All formats apply the active redaction rules (see [ExportFormats]).
@@ -62,40 +69,57 @@ class ExportService {
     final context = await supportContext(extra: extra);
     final lifecycleTracked = ActivityTrail.config?.trackAppLifecycle ?? false;
     final generatedAt = DateTime.now();
-    ApiStudioSupportReport build() => SupportReportBuilder.build(
-          trail: trail,
-          logs: logs,
-          redactor: redactor,
-          context: context,
-          generatedAt: generatedAt,
-          note: note,
-          maxApiLogs: maxApiLogs,
-          maxBodyChars: maxBodyChars,
-          includeBodies: includeBodies,
-          since: since,
-          lifecycleTracked: lifecycleTracked,
-        );
+    (ApiStudioSupportReport, Set<PdfTextRun>) build(
+        Map<PdfTextRun, PdfPicture> pictures) {
+      final missing = <PdfTextRun>{};
+      final report = SupportReportBuilder.build(
+        trail: trail,
+        logs: logs,
+        redactor: redactor,
+        context: context,
+        generatedAt: generatedAt,
+        note: note,
+        maxApiLogs: maxApiLogs,
+        maxBodyChars: maxBodyChars,
+        includeBodies: includeBodies,
+        since: since,
+        lifecycleTracked: lifecycleTracked,
+        textPictures: pictures,
+        missingPictures: missing,
+      );
+      return (report, missing);
+    }
+
+    Future<(ApiStudioSupportReport, Set<PdfTextRun>)> run(
+        Map<PdfTextRun, PdfPicture> pictures) async {
+      try {
+        return await compute((_) => build(pictures), null,
+            debugLabel: 'ApiStudio.supportReport');
+      } catch (_) {
+        return build(pictures);
+      }
+    }
+
+    final (report, missing) = await run(const {});
+    if (missing.isEmpty) return report;
+    // Text such as Hindi can only be drawn by Flutter, on this isolate.
     try {
-      return await compute((_) => build(), null,
-          debugLabel: 'ApiStudio.supportReport');
-    } catch (_) {
-      return build();
+      return (await run(await paintTextRuns(missing))).$1;
+    } catch (e) {
+      debugPrint('[ApiStudio] Report text printed as \\uXXXX ($e).');
+      return report;
     }
   }
 
-  /// Builds a problem report and shares it as three files: an `.html` page
-  /// to read, a plain `.txt` and a `.json` with every detail. Returns the
-  /// `.html` path.
-  ///
-  /// [sharePositionOrigin] anchors the share sheet on iPad.
-  Future<String> shareSupportReport({
+  /// Builds a problem report and writes it to one PDF file. Returns its
+  /// path.
+  Future<String> writeSupportReport({
     String? note,
     int maxApiLogs = SupportReportBuilder.maxApiLogsLimit,
     int maxBodyChars = 32 * 1024,
     bool includeBodies = true,
     Duration? since,
     Map<String, Object?>? extra,
-    Rect? sharePositionOrigin,
   }) async {
     final report = await buildSupportReport(
       note: note,
@@ -106,26 +130,27 @@ class ExportService {
       extra: extra,
     );
     final dir = await getTemporaryDirectory();
-    final text = File('${dir.path}/${report.fileStem}.txt');
-    final json = File('${dir.path}/${report.fileStem}.json');
-    final html = File('${dir.path}/${report.fileStem}.html');
-    await text.writeAsString(report.text);
-    await json.writeAsString(report.json);
-    await html.writeAsString(report.html);
+    final file = File('${dir.path}/${report.fileStem}.pdf');
+    await file.writeAsBytes(report.pdf);
+    return file.path;
+  }
+
+  /// Copies the PDF at [path] to the Downloads folder and returns its new
+  /// path, or `null` where the platform does not allow that.
+  Future<String?> saveSupportReportFile(String path) => FileDownloadService()
+      .saveToDownloads(path, path.split(RegExp(r'[/\\]')).last);
+
+  /// Opens the share sheet with the PDF at [path] and nothing else: with a
+  /// message next to it, some apps would send or save a second item.
+  ///
+  /// [sharePositionOrigin] anchors the share sheet on iPad.
+  Future<void> shareSupportReportFile(String path,
+      {Rect? sharePositionOrigin}) async {
     await SharePlus.instance.share(ShareParams(
-      files: [
-        XFile(html.path, mimeType: 'text/html'),
-        XFile(text.path, mimeType: 'text/plain'),
-        XFile(json.path, mimeType: 'application/json'),
-      ],
-      subject: report.summary,
-      text: report.findings.isEmpty
-          ? report.summary
-          : '${report.summary}\n\n'
-              '${report.findings.take(5).map((f) => '• $f').join('\n')}',
+      files: [XFile(path, mimeType: 'application/pdf')],
+      subject: 'Problem report',
       sharePositionOrigin: sharePositionOrigin,
     ));
-    return html.path;
   }
 
   /// App, build, device, user, session and your app's own context
@@ -154,7 +179,11 @@ class ExportService {
                 : 'debug',
         'platform': defaultTargetPlatform.name,
       },
-      'device': {...ApiStudioRemoteLogger.deviceInfo, ..._displayInfo()},
+      'device': {
+        ...ApiStudioRemoteLogger.deviceInfo,
+        ...await ConnectivityTracker.describe(),
+        ..._displayInfo(),
+      },
       'user': ApiStudioRemoteLogger.userInfo,
       'session_id': ApiStudioRemoteLogger.sessionId,
       'sdk': const {

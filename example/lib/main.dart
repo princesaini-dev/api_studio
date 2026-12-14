@@ -47,6 +47,8 @@ Future<void> main() async {
     // Add-on tabs next to API Logs.
     features: {ApiStudioFeature.performance, ApiStudioFeature.fileExplorer},
     appVersion: '1.0.0',
+    // Screens, taps and crashes for ApiStudio.reportProblem().
+    activityTrail: const ActivityTrailConfig(),
     redaction: const RedactionConfig(redactBodyKeys: ['ssn']),
   );
   runApp(const ExampleApp());
@@ -62,6 +64,7 @@ class ExampleApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       // Lets ApiStudio.open() / the floating button work without a context.
       navigatorKey: ApiStudio.navigatorKey,
+      navigatorObservers: [ApiStudioNavigatorObserver()],
       theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
       home: const HomeScreen(),
     );
@@ -196,6 +199,13 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('API Studio Demo'),
         actions: [
           FailedApiBadge(count: _failedApiCount),
+          Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.bug_report_outlined),
+              tooltip: 'Report a problem',
+              onPressed: () => ApiStudio.reportProblem(context: context),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.dashboard_customize_rounded),
             tooltip: 'Open API Studio',

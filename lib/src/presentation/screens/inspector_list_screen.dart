@@ -265,14 +265,13 @@ class _InspectorListViewState extends State<_InspectorListView> {
 
   Future<void> _sendReport(
       BuildContext context, ApiInspectorThemeData theme) async {
-    final box = context.findRenderObject() as RenderBox?;
-    final origin = box != null && box.hasSize
-        ? box.localToGlobal(Offset.zero) & box.size
-        : null;
-    final note = await showSupportReportDialog(context, theme);
-    if (note == null) return;
-    await widget.exportController
-        .shareSupportReport(note: note.isEmpty ? null : note, origin: origin);
+    final shared = await reportProblem(
+        context, widget.exportController.exportService,
+        theme: theme);
+    if (shared == false && context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text(AppStrings.exportFailed)));
+    }
   }
 
   void _confirmClear(BuildContext context, ApiInspectorThemeData theme) {

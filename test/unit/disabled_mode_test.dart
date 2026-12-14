@@ -61,6 +61,7 @@ void main() {
         await ApiStudio.flush();
         expect(await ApiStudio.buildSupportReport(), isNull);
         expect(await ApiStudio.shareSupportReport(), isFalse);
+        expect(await ApiStudio.reportProblem(), isFalse);
       },
       zoneSpecification: ZoneSpecification(
         createTimer: (self, parent, zone, duration, f) {

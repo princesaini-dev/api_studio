@@ -22,6 +22,7 @@ import 'presentation/screens/file_explorer_screen.dart';
 import 'presentation/screens/inspector_list_screen.dart';
 import 'presentation/screens/performance_inspector_screen.dart';
 import 'presentation/widgets/api_studio_floating_button.dart';
+import 'presentation/widgets/support_report_dialog.dart' as problem_report;
 import 'services/connectivity_service.dart';
 import 'services/di_service.dart';
 import 'services/failed_api_count_service.dart';
@@ -725,11 +726,63 @@ class ApiStudio {
     );
   }
 
+  /// Lets the user report a problem from anywhere in your app, without
+  /// opening API Studio: asks what went wrong, builds the report (see
+  /// [buildSupportReport]) as one PDF, then opens the share sheet or saves
+  /// it to the device's Downloads folder, as the user chooses.
+  ///
+  /// iOS, and Android 10 and older without the storage permission, do not
+  /// let apps write to Downloads; there the Download button opens the
+  /// share sheet instead.
+  ///
+  /// ```dart
+  /// ListTile(
+  ///   title: const Text('Report a problem'),
+  ///   onTap: () => ApiStudio.reportProblem(context: context),
+  /// )
+  /// ```
+  ///
+  /// [context] can be left out when [navigatorKey] is attached to your
+  /// app. The dialog follows your app's theme. To ask for the description
+  /// in your own UI, use [shareSupportReport] instead.
+  ///
+  /// On iPad the share sheet is anchored to [context]'s widget, or to
+  /// [sharePositionOrigin] (global coordinates) when given.
+  ///
+  /// Returns `true` once the share sheet was opened or the PDF was saved;
+  /// `false` when the user cancelled, API Studio is disabled, or it failed.
+  static Future<bool> reportProblem({
+    BuildContext? context,
+    int maxApiLogs = 50,
+    int maxBodyChars = 32 * 1024,
+    bool includeBodies = true,
+    Duration? since,
+    Map<String, Object?>? extra,
+    Rect? sharePositionOrigin,
+  }) async {
+    if (!_guardUi('reportProblem')) return false;
+    final target = context ?? _navigatorKey?.currentState?.overlay?.context;
+    if (target == null) {
+      debugPrint('[ApiStudio] reportProblem() needs a context, or '
+          'ApiStudio.navigatorKey attached to your MaterialApp.');
+      return false;
+    }
+    return await problem_report.reportProblem(
+          target,
+          DiService.exportService,
+          maxApiLogs: maxApiLogs,
+          maxBodyChars: maxBodyChars,
+          includeBodies: includeBodies,
+          since: since,
+          extra: extra,
+          sharePositionOrigin: sharePositionOrigin,
+        ) ??
+        false;
+  }
+
   /// Builds a problem report (see [buildSupportReport]) and opens the share
-  /// sheet with three files: an `.html` page to read in any browser (and
-  /// print to PDF), a plain `.txt` and a `.json` file
-  /// with every detail. Call it from a "Report a problem" button; the user
-  /// picks email, WhatsApp or any other app.
+  /// sheet with it as one PDF file, without asking the user anything: pass
+  /// their description as [note]. [reportProblem] asks for it.
   ///
   /// On iPad, pass [sharePositionOrigin] (the button's rectangle in
   /// global coordinates) to anchor the share sheet.
@@ -746,15 +799,17 @@ class ApiStudio {
   }) async {
     if (!isEnabled || !DiService.isInitialized) return false;
     try {
-      await DiService.exportService.shareSupportReport(
+      final service = DiService.exportService;
+      final path = await service.writeSupportReport(
         note: note,
         maxApiLogs: maxApiLogs,
         maxBodyChars: maxBodyChars,
         includeBodies: includeBodies,
         since: since,
         extra: extra,
-        sharePositionOrigin: sharePositionOrigin,
       );
+      await service.shareSupportReportFile(path,
+          sharePositionOrigin: sharePositionOrigin);
       return true;
     } catch (e) {
       debugPrint('[ApiStudio] shareSupportReport failed: $e');

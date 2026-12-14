@@ -1,17 +1,25 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../core/redaction/redactor.dart';
 import '../domain/entities/api_log_entity.dart';
 import '../services/export_formats.dart';
+import 'connectivity_tracker.dart';
+import 'pdf_writer.dart';
 import 'support_report_html.dart';
+import 'support_report_pdf.dart';
 
 /// A problem report built from the activity trail and the captured API
 /// calls, ready to send to your support or development team.
 ///
 /// Build one with `ApiStudio.buildSupportReport()` to upload it yourself,
-/// or let `ApiStudio.shareSupportReport()` share it as three files: an
-/// `.html` page to read, a `.txt` and a `.json`.
+/// or let `ApiStudio.shareSupportReport()` share it as one PDF.
 class ApiStudioSupportReport {
+  /// The whole report as one PDF file: the user's note, key findings, app
+  /// and device details, launches, screens, timeline, crashes and every
+  /// included API call with its request and response.
+  final Uint8List pdf;
+
   /// Everything, machine-readable: context, timeline, crashes and the full
   /// (redacted) API calls.
   final String json;
@@ -51,6 +59,7 @@ class ApiStudioSupportReport {
   final List<String> findings;
 
   const ApiStudioSupportReport({
+    required this.pdf,
     required this.json,
     required this.text,
     required this.html,
@@ -108,6 +117,9 @@ class SupportReportBuilder {
   /// With [since], only trail entries and API calls from the last [since]
   /// before [generatedAt] are included. `null`, zero or negative means
   /// everything.
+  ///
+  /// [textPictures] and [missingPictures] are for PDF text the standard
+  /// fonts lack; see `SupportReportPdf.render`.
   static ApiStudioSupportReport build({
     required List<Map<String, Object?>> trail,
     required List<ApiLogEntity> logs,
@@ -120,6 +132,8 @@ class SupportReportBuilder {
     bool includeBodies = true,
     Duration? since,
     bool lifecycleTracked = false,
+    Map<PdfTextRun, PdfPicture> textPictures = const {},
+    Set<PdfTextRun>? missingPictures,
   }) {
     final from = (since != null && since > Duration.zero)
         ? generatedAt.toUtc().subtract(since)
@@ -135,6 +149,19 @@ class SupportReportBuilder {
       ];
     }
     trail = [for (final e in trail) _redactEntry(e, redactor)];
+    final outages = offlinePeriods(trail, generatedAt: generatedAt);
+    trail = [
+      for (final e in trail)
+        if (e['category'] == 'http' &&
+            e['level'] == 'error' &&
+            _hadNoInternet(outages, e['timestamp'], e['data']))
+          {...e, 'no_internet': true}
+        else
+          e,
+    ];
+    final offlineFailures = trail.where((e) => e['no_internet'] == true).length;
+    final offlineTime =
+        outages.fold(Duration.zero, (sum, o) => sum + o.to.difference(o.from));
     final custom = _jsonSafe(context['custom']);
     final redactedCustom = custom is Map && custom.isNotEmpty
         ? redactor.redactValue(custom)
@@ -150,6 +177,15 @@ class SupportReportBuilder {
           log[field] = '${body.substring(0, maxBodyChars)}\n'
               '…[cut for the report: ${body.length} characters in all]';
         }
+      }
+    }
+    for (var i = 0; i < included.length; i++) {
+      if (included[i].hasError &&
+          _hadNoInternet(outages, apiLogs[i]['timestamp'], {
+            'status_code': included[i].statusCode,
+            'duration_ms': included[i].durationMs,
+          })) {
+        apiLogs[i]['noInternet'] = true;
       }
     }
     final failed = [
@@ -177,6 +213,9 @@ class SupportReportBuilder {
       context: context,
       screens: screens,
       trail: trail,
+      outages: outages.length,
+      offlineTime: offlineTime,
+      offlineFailures: offlineFailures,
     );
 
     final summary = <String, Object?>{
@@ -193,6 +232,9 @@ class SupportReportBuilder {
           .where((e) => e['category'] == 'http' && e['level'] == 'error')
           .length,
       'empty_responses': empty.length,
+      'times_without_internet': outages.length,
+      'without_internet_ms': offlineTime.inMilliseconds,
+      'api_calls_failed_without_internet': offlineFailures,
       'launches_stopped_while_in_use':
           launches.where((l) => l['ended'] == 'in_use').length,
       if (trail.isNotEmpty) 'from': trail.first['timestamp'],
@@ -221,6 +263,8 @@ class SupportReportBuilder {
     };
 
     return ApiStudioSupportReport(
+      pdf: SupportReportPdf.render(jsonReport,
+          pictures: textPictures, missing: missingPictures),
       json: const JsonEncoder.withIndent('  ').convert(jsonReport),
       text: _text(
         trail: trail,
@@ -309,6 +353,61 @@ class SupportReportBuilder {
         body == '""';
   }
 
+  // ── Internet ───────────────────────────────────────────────────────────
+
+  /// When the internet was missing, from the `network` entries of [trail]
+  /// (oldest first). An outage still open at the end of a launch ends with
+  /// that launch's last entry, or at [generatedAt] for the last launch.
+  static List<({DateTime from, DateTime to})> offlinePeriods(
+    List<Map<String, Object?>> trail, {
+    required DateTime generatedAt,
+  }) {
+    final out = <({DateTime from, DateTime to})>[];
+    DateTime? from;
+    DateTime? last;
+    Object? session;
+    void close(DateTime? to) {
+      final start = from;
+      if (start != null) {
+        out.add((
+          from: start,
+          to: to == null || to.isBefore(start) ? start : to,
+        ));
+      }
+      from = null;
+    }
+
+    for (final e in trail) {
+      final time = DateTime.tryParse('${e['timestamp']}');
+      if (e['session_id'] != session) {
+        close(last);
+        session = e['session_id'];
+      }
+      final data = e['data'];
+      if (e['category'] == 'network' && data is Map) {
+        if (data['online'] == false) from ??= time;
+        if (data['online'] == true) close(time);
+      }
+      last = time ?? last;
+    }
+    close(generatedAt);
+    return out;
+  }
+
+  /// Whether a call that got no response ran, at least partly, during one
+  /// of [outages].
+  static bool _hadNoInternet(List<({DateTime from, DateTime to})> outages,
+      Object? timestamp, Object? data) {
+    if (outages.isEmpty || data is! Map) return false;
+    final status = data['status_code'];
+    if (status != null && status != 0) return false;
+    final start = DateTime.tryParse('$timestamp');
+    if (start == null) return false;
+    final ms = data['duration_ms'];
+    final end = start.add(Duration(milliseconds: ms is int ? ms : 0));
+    return outages.any((o) => !end.isBefore(o.from) && !start.isAfter(o.to));
+  }
+
   // ── Launches ───────────────────────────────────────────────────────────
 
   /// One entry per app launch in [trail] (oldest first): when it started
@@ -331,7 +430,10 @@ class SupportReportBuilder {
     void flush() {
       if (group.isEmpty) return;
       final session = group.first['session_id'];
-      final last = group.last;
+      // A network check can finish just after the app was paused; it says
+      // nothing about how the launch ended.
+      final last = group.lastWhere((e) => e['category'] != 'network',
+          orElse: () => group.last);
       Object? app;
       String? lastScreen;
       for (final e in group) {
@@ -394,6 +496,9 @@ class SupportReportBuilder {
     required Map<String, Object?> context,
     required List<Map<String, Object?>> screens,
     required List<Map<String, Object?>> trail,
+    required int outages,
+    required Duration offlineTime,
+    required int offlineFailures,
   }) {
     final hasTrail = trail.isNotEmpty;
     final out = <String>[];
@@ -421,6 +526,14 @@ class SupportReportBuilder {
           '${l['last_screen'] != null ? ' on ${l['last_screen']}' : ''}'
           ' (launch ${_short(l['session_id'])}): no crash was caught, so '
           'likely a native crash, ANR, out-of-memory kill or force stop.');
+    }
+
+    if (outages > 0) {
+      out.add('No internet ${outages == 1 ? 'once' : '$outages times'}, for '
+          'about ${ConnectivityTracker.formatDuration(offlineTime)} in all'
+          '${offlineFailures > 0 ? ': $offlineFailures API '
+              '${offlineFailures == 1 ? 'call' : 'calls'} failed during '
+              'that time' : ''}.');
     }
 
     void grouped(List<Map<String, Object?>> logs, String Function(int) what) {
@@ -811,6 +924,7 @@ class SupportReportBuilder {
                 '${status == null || status == 0 ? 'failed' : status}'
                 '${data['duration_ms'] != null ? ' · ${data['duration_ms']} ms' : ''}'
                 '${data['error'] != null ? ' · ${data['error']}' : ''}'
+                '${e['no_internet'] == true ? ' · no internet' : ''}'
             .trim();
       case 'crash':
         tag = e['level'] == 'fatal' ? 'CRASH' : 'ERROR';

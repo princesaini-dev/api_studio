@@ -133,34 +133,26 @@ await ApiStudio.initialize(
 
 MaterialApp(navigatorObservers: [ApiStudioNavigatorObserver()]); // screens
 
-// A "Report a problem" button in your Settings screen:
-await ApiStudio.shareSupportReport(note: userDescription);
-// or let them look first: ApiStudio.showNavigation(context) → "Send report"
+// A "Report a problem" button in your Settings screen. Asks what went
+// wrong, then shares or downloads one PDF. No API Studio screen:
+ListTile(
+  title: const Text('Report a problem'),
+  onTap: () => ApiStudio.reportProblem(context: context),
+);
+// Your own form instead? ApiStudio.shareSupportReport(note: userDescription)
+// Let them look first?   ApiStudio.showNavigation(context) → "Send report"
 ```
 
-The share sheet gets three files:
+The share sheet gets **one PDF**, `api_studio_report_<time>.pdf`, to send or save. It holds, each thing once:
 
-- **`api_studio_report_<time>.html`** to read: one self-contained page (no scripts, no external files) that opens in any browser on a phone or computer and prints to PDF. Key findings, app and device details, launches, screens, a colour-coded timeline, crashes with stack traces and failed calls with headers and bodies. Everything in it is HTML-escaped and redacted.
-- **`api_studio_report_<time>.txt`**, the same report as plain text: app, device and user, then per-screen numbers such as
+- what the user said, the key findings and a summary;
+- your own app details, then user, app and device;
+- launches, per-screen numbers and the timeline, step by step;
+- every crash with its stack trace, and the API calls with request and response.
 
-  ```
-  Screen      Visits  Time      Taps  API calls (failed)  Crashes
-  OrderRoute       3  4m 12s      17  9 (2)               1
-  HomeRoute        2  1m 05s       6  4 (0)               0
-  ```
+In the dialog the user picks **Send** (share sheet) or **Download** (the device's Downloads folder). iOS, and Android 10 and older without the storage permission, do not let apps write there, so Download opens the share sheet instead; on iOS choose "Save to Files".
 
-  then a timeline such as
-
-  ```
-  --- App launch 1a2b3c4d (current) ---
-  2026-12-07 10:40:01.004  SCREEN  push → OrderRoute
-  2026-12-07 10:40:03.441  TAP     Tapped "Place order" (ElevatedButton)  @OrderRoute
-  2026-12-07 10:40:03.802  API ✗   POST https://api.example.com/orders 500 · 812 ms  @OrderRoute
-  2026-12-07 10:40:04.010  CRASH   StateError: Bad state: cart is empty  @OrderRoute
-  ```
-
-  followed by each crash's stack trace and each failed call's headers and bodies.
-- **`api_studio_report_<time>.json`** with every detail, including the full (redacted) API calls.
+The PDF has bookmarks, and timeline entries link to their crash or API call. A body or header block identical to an earlier one links to that one instead of being printed again. Hindi and other scripts (and emoji) are printed as the device shows them; as pictures, so that text cannot be searched or copied.
 
 A report carries the **newest 50 API calls**, each with its request (headers, query, body) and response (headers, body), redacted. That is also the most it will carry: a larger `maxApiLogs` is lowered to 50. Older calls still appear in the timeline and key findings (method, URL, status, error), without bodies.
 
@@ -173,25 +165,27 @@ What the trail records:
 | API calls | Every captured request (method, URL without query string, status, duration, error) |
 | Crashes | Uncaught Flutter and Dart errors, and `ApiStudio.captureException`, with stack traces. No `apiKey` or `enableCrashReporting` needed. |
 | App lifecycle | Started, paused, resumed |
+| Internet | When it was missing and when it came back, and whether it worked when an API call got no response (your server's problem, not the user's network). Failed calls in the report are marked when the device was offline. |
 | Your notes | `ApiStudio.addBreadcrumb('Order 42 saved offline', category: 'sync')` |
 
 Every report starts with **key findings**, so support sees the problem before reading the timeline:
 
 ```
-=== KEY FINDINGS ===
 • Crash: StateError: Bad state: cart is empty on OrderRoute at 2026-12-07 10:40:04.010
 • App stopped while in use at 2026-12-06 18:02:11.400 on SyncRoute (launch 9f8e7d6c): no crash was caught, so likely a native crash, ANR, out-of-memory kill or force stop.
 • POST https://api.example.com/orders → 500 failed ×3, last at 2026-12-07 10:40:03.802: Internal Server Error
 • GET https://api.example.com/outlets → 200 returned no data, last at 2026-12-07 10:39:12.120
 ```
 
-then **app details** (from `reportContext` / `extra`), **device & build** (OS and version, locale, time zone, screen size, text scale, dark mode, accessibility settings, CPU count, release/profile/debug build, app version, build and flavor), **launches** (start and end time, version, crashes and failed calls, and whether each launch went to the background normally or stopped while in use), **screens**, the **timeline**, every **crash** with its stack trace, and every **failed API call** with headers and bodies.
+The internet is not watched all the time, to save battery. It is checked when an API call gets no response and, while offline with the app open, every 10–60 seconds until it is back; whether the device has any network at all is also read when the app starts or returns and while it is used. So times are when it was noticed, and an outage nobody ran into can be missed. A check opens and closes a connection to your API's host, `cloudflare.com` and `8.8.8.8` without sending data. Turn it off with `ActivityTrailConfig(trackConnectivity: false)`. Not available on the web.
 
-It is kept across launches (2,000 entries or 7 days by default), so a crash that closed the app is still in the next report. Pass `since:` to send only recent activity, e.g. `shareSupportReport(since: const Duration(hours: 24))`. Tune it with `ActivityTrailConfig(maxEntries:, maxAge:, trackTaps:, recordTapText:, trackAppLifecycle:)`. Set `recordTapText: false` if your list items show personal data. Crash messages, crash `extra`, breadcrumb data and `reportContext` values are redacted with your `RedactionConfig` keys when the report is built. To upload the report through your own backend instead, use `ApiStudio.buildSupportReport()`, which returns the `json` and `text`.
+Device and app details cover connection type (Wi-Fi or mobile data), OS and version, locale, time zone, screen size, text scale, dark mode, accessibility settings, CPU count, release/profile/debug build, app version, build and flavor. Launches show whether each one went to the background normally or stopped while in use.
+
+The trail is kept across launches (2,000 entries or 7 days by default), so a crash that closed the app is still in the next report. Pass `since:` to send only recent activity, e.g. `reportProblem(context: context, since: const Duration(hours: 24))`. Tune it with `ActivityTrailConfig(maxEntries:, maxAge:, trackTaps:, recordTapText:, trackAppLifecycle:, trackConnectivity:)`. Set `recordTapText: false` if your list items show personal data. Crash messages, crash `extra`, breadcrumb data and `reportContext` values are redacted with your `RedactionConfig` keys when the report is built. To upload the report through your own backend instead, use `ApiStudio.buildSupportReport()`, which returns the `pdf` bytes, and the same report as `json`, `text` and `html`.
 
 `ApiStudioAudience.endUser` makes the screens safe to put in front of users: logs are read-only, **Send report** replaces the export menu, and Edit & Run, cURL, deleting logs, the File Explorer and the dashboard link are hidden. In developer builds the same report is under the export menu as **Share problem report**.
 
-> ⚠️ With `enabled: true` in a release build, every user's device keeps the redacted API calls (bodies included) and the trail. Add your own sensitive keys to `RedactionConfig`, lower `maxStoredLogs` / `maxBodyBytes`, or pass `includeBodies: false` to `shareSupportReport`.
+> ⚠️ With `enabled: true` in a release build, every user's device keeps the redacted API calls (bodies included) and the trail. Add your own sensitive keys to `RedactionConfig`, lower `maxStoredLogs` / `maxBodyBytes`, or pass `includeBodies: false` to `reportProblem` / `shareSupportReport`.
 
 ### 🧩 Add-ons
 
@@ -294,7 +288,7 @@ When cloud upload is on (`apiKey`), each uploaded log also carries a random per-
 | Local storage on the device (`hive_ce`, unencrypted, `<app documents>/api_studio`; bodies in a separate box read only when a log is opened) | Whenever API Studio is enabled |
 | Upload queue on the device (same folder) holding redacted logs not yet accepted by the cloud, at most 1,000 | Only if you pass `apiKey` |
 | Activity trail on the device (same folder): screen names, tap labels, API call summaries, crash stack traces, at most 2,000 entries / 7 days by default | Only if you pass `activityTrail` |
-| Wherever the user shares a problem report | Only when they tap **Send report** (or you call `shareSupportReport`) |
+| Wherever the user shares a problem report | Only when they tap **Send** in the report dialog (or you call `shareSupportReport`) |
 | [apistudio.cloud](https://apistudio.cloud/) | Only if you pass `apiKey` |
 | Slack / your callback | Only if you configure `notificationConfig`, and only for failed requests. The Slack webhook URL is compiled into your app, so use it only in internal builds |
 

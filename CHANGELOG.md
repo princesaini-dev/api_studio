@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### ✨ Added
+- **`ApiStudio.reportProblem(context: context)`** lets a user report a problem from any button in your app (e.g. in Settings) without opening API Studio: it asks what went wrong, shows progress while the report is built, then opens the share sheet (**Send**) or saves the PDF to the Downloads folder (**Download**; opens the share sheet where apps cannot write there, e.g. iOS). `context` is optional when `ApiStudio.navigatorKey` is attached.
+- **Internet in problem reports.** The timeline shows when the internet was missing and when it came back, API calls that failed meanwhile are marked, and a call that got no response while the internet worked is noted as such, so support can tell the user's network from a server problem. The key findings sum it up, and the device details show Wi-Fi or mobile data. Checked only when it matters, not all the time; a check opens a connection to your API's host, `cloudflare.com` and `8.8.8.8` without sending data. On with the activity trail; turn it off with `ActivityTrailConfig(trackConnectivity: false)`.
+- `ApiStudioSupportReport.pdf`: the report as PDF bytes, for your own upload.
+
+### 🔄 Changed
+- **A problem report is now shared as one PDF** instead of `.html`, `.txt` and `.json` files. It holds everything the three files did, including the user's comment, without repeating it: timeline entries link to their crash or API call, and a body or header block identical to an earlier one links to that one. No message text is added next to the file. `buildSupportReport()` still returns `html`, `text` and `json`.
+
 ## 1.4.1
 
 ### ✨ Added: problem reports from your users, no API key needed

@@ -8,6 +8,7 @@ import '../core/constants/hive_constants.dart';
 import '../core/runtime/api_studio_runtime.dart';
 import '../data/datasources/hive_storage.dart';
 import 'activity_trail_config.dart';
+import 'connectivity_tracker.dart';
 import 'tap_tracker.dart';
 
 /// On-device record of what the user did and what happened: screens,
@@ -53,7 +54,13 @@ class ActivityTrail {
     _lifecycle = null;
     if (config == null || !ApiStudioRuntime.enabled) {
       TapTracker.stop();
+      ConnectivityTracker.stop();
       return;
+    }
+    if (config.trackConnectivity) {
+      ConnectivityTracker.start();
+    } else {
+      ConnectivityTracker.stop();
     }
     if (config.trackTaps) {
       TapTracker.start();
@@ -146,6 +153,11 @@ class ActivityTrail {
         if (_memory.length > max) {
           _memory.removeRange(0, _memory.length - max);
         }
+      }
+      if (category == 'tap' ||
+          category == 'navigation' ||
+          category == 'app' && message == 'App started') {
+        ConnectivityTracker.onActivity();
       }
     } catch (_) {
       // Recording must never affect the app.
@@ -246,6 +258,7 @@ class ActivityTrail {
   @visibleForTesting
   static void debugReset() {
     TapTracker.stop();
+    ConnectivityTracker.stop();
     _lifecycle?.dispose();
     _lifecycle = null;
     _config = null;
