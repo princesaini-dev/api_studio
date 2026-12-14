@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-
+import '../../core/flutter_ui.dart';
 import '../../domain/entities/breadcrumb.dart';
 import '../../theme/api_inspector_theme.dart';
 import '../../theme/api_inspector_theme_data.dart';

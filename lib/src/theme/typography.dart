@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../core/flutter_ui.dart';
 import 'app_text_styles.dart';
 
 class ApiInspectorTypography {

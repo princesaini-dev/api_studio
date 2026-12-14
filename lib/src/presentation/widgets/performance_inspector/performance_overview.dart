@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-
 import '../../../core/constants/app_strings.dart';
+import '../../../core/flutter_ui.dart';
 import '../../../domain/entities/performance_snapshot.dart';
 import '../../../theme/api_inspector_theme_data.dart';
 import '../../../theme/dimensions.dart';

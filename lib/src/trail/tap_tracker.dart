@@ -1,10 +1,9 @@
 import 'dart:collection';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../core/flutter_ui.dart';
 import '../presentation/widgets/api_studio_floating_button.dart';
 import '../theme/api_inspector_theme.dart';
 import 'activity_trail.dart';

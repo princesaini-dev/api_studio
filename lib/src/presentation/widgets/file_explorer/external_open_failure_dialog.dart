@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-
 import '../../../core/constants/app_strings.dart';
+import '../../../core/flutter_ui.dart';
 import '../../../theme/api_inspector_theme_data.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';

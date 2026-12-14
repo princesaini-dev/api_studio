@@ -9,6 +9,7 @@
 
 ### 🔄 Changed
 - **A problem report is now shared as one PDF** instead of `.html`, `.txt` and `.json` files. It holds everything the three files did, including the user's comment, without repeating it: timeline entries link to their crash or API call, and a body or header block identical to an earlier one links to that one. No message text is added next to the file. `buildSupportReport()` still returns `html`, `text` and `json`.
+- Flutter's Material and Cupertino libraries, deprecated in Flutter 3.47, are now imported in one place. Flutter 3.27 and up is still supported.
 
 ### 🐛 Fixed
 - **Taps missing from the activity trail** on screens opened with a sliding page transition (the default on iOS, and on Android in recent Flutter versions) and for controls inside a `Transform`.

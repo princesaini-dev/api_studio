@@ -69,7 +69,7 @@ Using something else (Chopper, GraphQL, gRPC-web, a custom client)? Call [`ApiSt
 | Add-on: read-only File Explorer for the app sandbox | opt-in |
 | Optional cloud dashboard: [apistudio.cloud](https://apistudio.cloud/), with crash-safe batched upload and session/device/build/tester context | ✅ |
 | Connectivity and failed-API streams, Slack/callback alerts on failures | ✅ |
-| **Problem reports** without a cloud account: screens, taps, API calls and crashes in one shareable timeline | opt-in |
+| **Problem reports** without a cloud account: the user's comment, screens, taps, internet, API calls and crashes in one PDF, sent or downloaded from any screen of your app | opt-in |
 | Release-safe: no-op by default outside debug builds | ✅ |
 
 <p align="center">
@@ -116,7 +116,7 @@ From the inspector's share menu: **JSON**, **TXT**, **HAR** (open in Chrome DevT
 
 ### 🆘 Problem reports from your users (no API key)
 
-Let a user who hit a bug send you what happened: the screens they visited, what they tapped, every API call and any crash, in order. Everything stays on the device until they share it, and no API key or cloud account is needed.
+Let a user who hit a bug send you what happened: the screens they visited, what they tapped, every API call, when the internet was missing and any crash, in order. Everything stays on the device until they share it, and no API key or cloud account is needed.
 
 ```dart
 await ApiStudio.initialize(
@@ -143,7 +143,7 @@ ListTile(
 // Let them look first?   ApiStudio.showNavigation(context) → "Send report"
 ```
 
-The share sheet gets **one PDF**, `api_studio_report_<time>.pdf`, to send or save. It holds, each thing once:
+The report is **one PDF**, `api_studio_report_<time>.pdf`, to send or save. It holds, each thing once:
 
 - what the user said, the key findings and a summary;
 - your own app details, then user, app and device;
@@ -398,6 +398,14 @@ import 'package:api_studio/api_studio.dart' hide CancelToken, ProgressCallback, 
 ```
 
 ---
+
+## ⬆️ Upgrading to 1.5
+
+No code changes are needed. If you use problem reports:
+
+- `shareSupportReport()` now shares one PDF instead of `.html`, `.txt` and `.json` files. If something on your side reads the shared `.json`, build it with `buildSupportReport()` and send `report.json` yourself.
+- Replace your own "describe the problem" dialog with `ApiStudio.reportProblem(context: context)`, if you like.
+- With `activityTrail` on, the internet is now checked when an API call gets no response. Pass `ActivityTrailConfig(trackConnectivity: false)` if you don't want that.
 
 ## ⬆️ Migrating to 1.2
 

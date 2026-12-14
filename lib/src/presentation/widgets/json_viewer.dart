@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/flutter_ui.dart';
 import '../../core/utils/json_formatter.dart';
 import '../../theme/api_inspector_theme.dart';
 import '../../theme/app_colors.dart';

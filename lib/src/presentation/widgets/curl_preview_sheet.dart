@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../core/constants/app_strings.dart';
+import '../../core/flutter_ui.dart';
 import '../../core/utils/curl_generator.dart';
 import '../../domain/entities/api_log_entity.dart';
 import '../../theme/api_inspector_theme.dart';

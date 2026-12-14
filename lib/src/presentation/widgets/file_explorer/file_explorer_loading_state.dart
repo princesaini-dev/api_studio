@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-
 import '../../../core/constants/app_strings.dart';
+import '../../../core/flutter_ui.dart';
 import '../../../theme/dimensions.dart';
 
 class FileExplorerLoadingState extends StatelessWidget {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../core/flutter_ui.dart';
 
 class AppColors {
   AppColors._();

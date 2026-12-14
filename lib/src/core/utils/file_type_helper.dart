@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-
 import '../../theme/app_colors.dart';
+import '../flutter_ui.dart';
 
 class FileTypeHelper {
   FileTypeHelper._();

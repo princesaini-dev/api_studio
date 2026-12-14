@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 
 import 'api_client/client/api_studio_client.dart';
 import 'api_client/core/api_studio_performance_uploader.dart';
 import 'api_client/core/api_studio_remote_logger.dart';
+import 'core/flutter_ui.dart';
 import 'core/pipeline/log_entry_builder.dart';
 import 'core/pipeline/log_pipeline.dart';
 import 'core/redaction/redaction_config.dart';

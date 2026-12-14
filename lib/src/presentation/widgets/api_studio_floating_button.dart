@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-
+import '../../core/flutter_ui.dart';
 import '../../theme/app_colors.dart';
 
 /// Draggable floating button inserted by `ApiStudio.showFloatingButton`.

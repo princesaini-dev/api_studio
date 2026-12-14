@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/constants/app_strings.dart';
+import '../../core/flutter_ui.dart';
 import '../../core/runtime/api_studio_runtime.dart';
 import '../../domain/entities/api_log_entity.dart';
 import '../../services/di_service.dart';

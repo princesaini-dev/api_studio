@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
-
 import '../../core/constants/app_strings.dart';
 import '../../core/extensions/datetime_extensions.dart';
+import '../../core/flutter_ui.dart';
 import '../../domain/entities/api_log_entity.dart';
 import '../../theme/api_inspector_theme.dart';
 import '../../theme/api_inspector_theme_data.dart';

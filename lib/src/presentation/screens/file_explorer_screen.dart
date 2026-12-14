@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/constants/app_strings.dart';
+import '../../core/flutter_ui.dart';
 import '../../core/runtime/api_studio_runtime.dart';
 import '../../domain/entities/file_explorer_entry.dart';
 import '../../services/di_service.dart';

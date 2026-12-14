@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 
+import '../../core/flutter_ui.dart';
 import '../../domain/entities/performance_snapshot.dart';
 import '../../services/di_service.dart';
 import '../../theme/api_inspector_theme.dart';

@@ -1,8 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-
 import '../../core/constants/app_strings.dart';
+import '../../core/flutter_ui.dart';
 import '../../core/runtime/api_studio_runtime.dart';
 import '../../services/di_service.dart';
 import '../../theme/api_inspector_theme.dart';

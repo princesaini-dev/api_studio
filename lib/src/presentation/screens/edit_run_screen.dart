@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-
 import '../../core/constants/app_strings.dart';
+import '../../core/flutter_ui.dart';
 import '../../core/redaction/redaction_config.dart';
 import '../../domain/entities/api_log_entity.dart';
 import '../../services/di_service.dart';

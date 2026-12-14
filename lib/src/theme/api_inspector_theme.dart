@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../core/flutter_ui.dart';
 import 'api_inspector_theme_data.dart';
 
 class ApiInspectorTheme extends InheritedWidget {

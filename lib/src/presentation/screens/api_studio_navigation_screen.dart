@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_strings.dart';
+import '../../core/flutter_ui.dart';
 import '../../core/runtime/api_studio_feature.dart';
 import '../../core/runtime/api_studio_runtime.dart';
 import '../../services/di_service.dart';
