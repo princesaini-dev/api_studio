@@ -65,6 +65,42 @@ void main() {
     expect((taps().single['data']! as Map)['identifier'], 'order_submit');
   });
 
+  // Slides, transforms and the like pass a tap on to their child without
+  // being part of the hit-test path themselves. iOS page transitions (and
+  // Android's since newer Flutter versions) put one above every screen.
+  testWidgets('every platform\'s page transition → tap recorded',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      Center(
+        child: ElevatedButton(onPressed: () {}, child: const Text('Pay')),
+      ),
+    );
+
+    await tester.tap(find.text('Pay'));
+
+    expect(taps().single['message'], 'Tapped "Pay" (ElevatedButton)');
+  }, variant: TargetPlatformVariant.all());
+
+  testWidgets('button inside transforms → tap recorded', (tester) async {
+    await pumpScreen(
+      tester,
+      Center(
+        child: Transform.scale(
+          scale: 1.2,
+          child: FractionalTranslation(
+            translation: const Offset(0.1, 0),
+            child: ElevatedButton(onPressed: () {}, child: const Text('Pay')),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Pay'));
+
+    expect(taps().single['message'], 'Tapped "Pay" (ElevatedButton)');
+  });
+
   testWidgets('icon button → labelled by its tooltip', (tester) async {
     await pumpScreen(
       tester,

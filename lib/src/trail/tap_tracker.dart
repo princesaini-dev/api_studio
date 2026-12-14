@@ -150,7 +150,12 @@ class TapTracker {
     final hit = HashSet<RenderObject>.identity();
     for (final entry in result.path) {
       final target = entry.target;
-      if (target is RenderObject) hit.add(target);
+      // With its ancestors: a slide or transform passes the tap on to its
+      // child without adding itself to the path.
+      RenderObject? object = target is RenderObject ? target : null;
+      while (object != null && hit.add(object)) {
+        object = object.parent;
+      }
     }
     if (hit.isEmpty) return null;
 
@@ -198,8 +203,8 @@ class TapTracker {
     return null;
   }
 
-  /// The element path from the deepest element whose render object was
-  /// hit, up to the root (deepest first).
+  /// The element path from the deepest element whose render object is in
+  /// [hit], up to the root (deepest first).
   static List<Element> _deepestHitPath(Element root, Set<RenderObject> hit) {
     Element? deepest;
     var deepestDepth = -1;
