@@ -317,7 +317,10 @@ class AppStrings {
   static const String dashboardTitle = 'View your API logs on Dashboard';
   static const String dashboardSubtitle =
       'Sync, monitor & analyze your API activity →';
-  static const String dashboardUrl = 'https://apistudio.cloud/';
+  // utm_source lets the portal count visitors who came from the SDK
+  // (anonymous: no app, user or device data is added to the link).
+  static const String dashboardUrl =
+      'https://apistudio.cloud/?utm_source=sdk&utm_medium=flutter&utm_campaign=navigation_screen';
   static const String dashboardOpenFailed = 'Unable to open Dashboard';
 
   // Performance Inspector - Score

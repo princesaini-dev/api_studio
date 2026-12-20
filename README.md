@@ -67,7 +67,7 @@ Using something else (Chopper, GraphQL, gRPC-web, a custom client)? Call [`ApiSt
 | Floating debug button, and opening without a `BuildContext` | ✅ |
 | Add-on: Performance Inspector (FPS, jank, frame times, memory, startup) | opt-in |
 | Add-on: read-only File Explorer for the app sandbox | opt-in |
-| Optional cloud dashboard: [apistudio.cloud](https://apistudio.cloud/), with crash-safe batched upload and session/device/build/tester context | ✅ |
+| Optional cloud dashboard: [apistudio.cloud](https://apistudio.cloud/?utm_source=pubdev&utm_medium=readme), with crash-safe batched upload and session/device/build/tester context | ✅ |
 | Connectivity and failed-API streams, Slack/callback alerts on failures | ✅ |
 | **Problem reports** without a cloud account: the user's comment, screens, taps, internet, API calls and crashes in one PDF, sent or downloaded from any screen of your app | opt-in |
 | Release-safe: no-op by default outside debug builds | ✅ |
@@ -227,13 +227,13 @@ A read-only browser for your app's sandbox: breadcrumbs, open with the OS handle
 - **Flutter DevTools' network tab** needs a debugger attached to the app.
 - **Other in-app inspectors** show traffic on the device only.
 
-API Studio gives you an **in-app inspector** that works on any build you choose to enable, plus an optional **shared cloud dashboard**. A QA engineer reproduces a bug, and the developer sees the exact (redacted) requests on [apistudio.cloud](https://apistudio.cloud/) without needing the device or a screen recording.
+API Studio gives you an **in-app inspector** that works on any build you choose to enable, plus an optional **shared cloud dashboard**. A QA engineer reproduces a bug, and the developer sees the exact (redacted) requests on [apistudio.cloud](https://apistudio.cloud/?utm_source=pubdev&utm_medium=readme) without needing the device or a screen recording.
 
 ---
 
 ## ☁️ Cloud dashboard (optional)
 
-Pass an API key from [apistudio.cloud](https://apistudio.cloud/) to forward captured logs to your team's dashboard:
+Pass an API key from [apistudio.cloud](https://apistudio.cloud/?utm_source=pubdev&utm_medium=readme) to forward captured logs to your team's dashboard:
 
 ```dart
 await ApiStudio.initialize(
@@ -289,7 +289,7 @@ When cloud upload is on (`apiKey`), each uploaded log also carries a random per-
 | Upload queue on the device (same folder) holding redacted logs not yet accepted by the cloud, at most 1,000 | Only if you pass `apiKey` |
 | Activity trail on the device (same folder): screen names, tap labels, API call summaries, crash stack traces, at most 2,000 entries / 7 days by default | Only if you pass `activityTrail` |
 | Wherever the user shares a problem report | Only when they tap **Send** in the report dialog (or you call `shareSupportReport`) |
-| [apistudio.cloud](https://apistudio.cloud/) | Only if you pass `apiKey` |
+| [apistudio.cloud](https://apistudio.cloud/?utm_source=pubdev&utm_medium=readme) | Only if you pass `apiKey` |
 | Slack / your callback | Only if you configure `notificationConfig`, and only for failed requests. The Slack webhook URL is compiled into your app, so use it only in internal builds |
 
 **What is redacted** before local storage, before upload, and in cURL and every export:
