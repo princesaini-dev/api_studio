@@ -32,4 +32,8 @@ class HiveConstants {
   /// Box holding the activity trail (screens, taps, API calls, crashes)
   /// used to build support reports.
   static const String activityTrailBoxName = 'api_studio_activity_trail';
+
+  /// Box holding analytics events not yet accepted by the backend, plus
+  /// this install's anonymous analytics id.
+  static const String analyticsQueueBoxName = 'api_studio_analytics_queue';
 }

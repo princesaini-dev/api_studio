@@ -57,4 +57,10 @@ class AppConstants {
 
   static String get apiStudioErrorsBatchUrl =>
       '$apiStudioBaseUrl$apiStudioErrorsBatchPath';
+
+  /// App analytics events (batch). Same base URL and API key as logs.
+  static const String apiStudioAnalyticsEventsPath = '/api/v1/analytics/events';
+
+  static String get apiStudioAnalyticsEventsUrl =>
+      '$apiStudioBaseUrl$apiStudioAnalyticsEventsPath';
 }

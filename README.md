@@ -252,6 +252,25 @@ await ApiStudio.flush(); // optional: push pending logs immediately
 - Requests to the API Studio backend itself are never captured.
 - Optional aggregated performance telemetry (`enablePerformanceMonitoring: true`), uploaded at most once per interval.
 
+### 📊 App analytics
+
+With an API key, the portal's **Analytics** page shows active users, sessions, screens and your own events. Nothing else to set up:
+
+```dart
+MaterialApp(navigatorObservers: [ApiStudioNavigatorObserver()]); // screen views from named routes
+ApiStudio.trackScreen('Checkout');                               // tabs, sheets, unnamed routes
+ApiStudio.trackEvent('purchase', parameters: {'plan': 'pro', 'amount': 499});
+```
+
+- `session_start` on launch, and again when the app comes back after 30 minutes or more in the background.
+- `screen_view` for every screen change; a repeat of the screen already on top is ignored.
+- Users are counted by a random id kept on the device: never a name, email or device identifier. Do not put personal data in event parameters.
+- Event names are cut at 100 characters; parameters keep 25 keys, with numbers, booleans and strings (cut at 500 characters).
+- Events are queued on disk and sent in batches every 30 s, and when the app goes to the background.
+- Turn it off with `ApiStudio.initialize(enableAnalytics: false)`. Like everything else, it follows `enabled` (debug builds by default).
+
+The Android, iOS and JavaScript SDKs send the same events, so the portal counts every app the same way.
+
 ### 💥 Crash reporting (optional)
 
 ```dart

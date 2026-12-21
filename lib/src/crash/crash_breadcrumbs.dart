@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../analytics/analytics_tracker.dart';
 import '../domain/entities/api_log_entity.dart';
 import '../trail/activity_trail.dart';
 
@@ -110,6 +111,7 @@ class ApiStudioNavigatorObserver extends NavigatorObserver {
     final toName = _name(to);
     if (toName == null) return; // dialogs, sheets and API Studio's own pages
     ActivityTrail.currentScreen = toName;
+    ApiStudioAnalytics.trackScreen(toName);
     CrashBreadcrumbs.add(
       category: 'navigation',
       message: '$action → $toName',

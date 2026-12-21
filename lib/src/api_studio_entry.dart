@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'analytics/analytics_tracker.dart';
 import 'api_client/client/api_studio_client.dart';
 import 'api_client/core/api_studio_performance_uploader.dart';
 import 'api_client/core/api_studio_remote_logger.dart';
@@ -146,6 +147,12 @@ class ApiStudio {
   /// Add [ApiStudioNavigatorObserver] to your app's `navigatorObservers`
   /// to include screen changes.
   ///
+  /// [enableAnalytics] (default `true`) sends app analytics to the portal's
+  /// Analytics page when [apiKey] is set: sessions, screen views (with
+  /// [ApiStudioNavigatorObserver] or [trackScreen]) and your own events
+  /// from [trackEvent]. Users are counted by a random id kept on the
+  /// device. Pass `false` to send none.
+  ///
   /// [uploadLogs] (default `true`) sends captured API logs to the cloud
   /// portal when [apiKey] is set. Pass `false` to use the key only for
   /// crash reports and performance telemetry, e.g. in a production app
@@ -193,6 +200,7 @@ class ApiStudio {
     bool enablePerformanceMonitoring = false,
     bool enableCrashReporting = false,
     bool uploadLogs = true,
+    bool enableAnalytics = true,
     ActivityTrailConfig? activityTrail,
     ApiStudioAudience audience = ApiStudioAudience.developer,
     NotificationConfig? notificationConfig,
@@ -300,9 +308,19 @@ class ApiStudio {
       }
     }
 
+    try {
+      ApiStudioAnalytics.configure(
+        apiKey: effectiveApiKey,
+        enabled: enableAnalytics,
+      );
+    } catch (_) {
+      // Never let analytics setup affect app startup.
+    }
+
     if (effectiveApiKey != null) {
       // Pending cloud uploads survive restarts once the queue is on disk.
       if (uploadLogs) await ApiStudioRemoteLogger.attachPersistentQueue();
+      if (enableAnalytics) await ApiStudioAnalytics.attachStorage();
       if (enableCrashReporting) {
         // Sends crashes saved before the previous launch was killed.
         await ApiStudioCrashReporter.attachPersistentQueue();
@@ -395,6 +413,7 @@ class ApiStudio {
       ApiStudioCrashReporter.configure(apiKey: null, enabled: false);
       ActivityTrail.configure(null);
       PerformanceTelemetryUploader.configure(apiKey: null, enabled: false);
+      ApiStudioAnalytics.configure(apiKey: null, enabled: false);
       if (PerformanceMonitor.instance.isMonitoring) {
         PerformanceMonitor.instance.stop();
       }
@@ -635,6 +654,28 @@ class ApiStudio {
   static void setUser({String? id, String? name, String? email}) =>
       ApiStudioRemoteLogger.setUser(id: id, name: name, email: email);
 
+  /// Records one of your app's own events for the portal's Analytics page,
+  /// e.g. `ApiStudio.trackEvent('purchase', parameters: {'plan': 'pro'})`.
+  ///
+  /// Sent only when an API key is set and `enableAnalytics` is on (the
+  /// default). Names are cut at 100 characters; [parameters] keep the
+  /// first 25 keys, with numbers, booleans and strings (cut at 500
+  /// characters). Do not put personal data in them.
+  static void trackEvent(String name, {Map<String, Object?>? parameters}) {
+    if (!isEnabled) return;
+    ApiStudioAnalytics.trackEvent(name, parameters: parameters);
+  }
+
+  /// Records a screen view for the portal's Analytics page. Not needed for
+  /// screens [ApiStudioNavigatorObserver] already sees (named routes); use
+  /// it for tabs, bottom sheets or routes without a name. Repeats of the
+  /// screen already on top are ignored.
+  static void trackScreen(String screenName,
+      {Map<String, Object?>? parameters}) {
+    if (!isEnabled) return;
+    ApiStudioAnalytics.trackScreen(screenName, parameters: parameters);
+  }
+
   /// Identifier of this app launch, sent with every uploaded log. Filter by
   /// it in the portal to see one session's requests in order.
   static String get sessionId => ApiStudioRemoteLogger.sessionId;
@@ -825,6 +866,7 @@ class ApiStudio {
     await Future.wait([
       ApiStudioRemoteLogger.uploadNow(),
       ApiStudioCrashReporter.upload(),
+      ApiStudioAnalytics.uploadNow(),
     ]);
   }
 
