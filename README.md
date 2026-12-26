@@ -23,7 +23,7 @@ That's it. Every Dio request now appears in the inspector, with secrets redacted
 
 ```yaml
 dependencies:
-  api_studio: ^1.5.0
+  api_studio: ^1.5.1
   api_studio_dio: ^1.0.0    # if you use Dio
   # api_studio_http: ^1.0.0 # if you use package:http
 ```
@@ -300,12 +300,15 @@ try {
 
 When cloud upload is on (`apiKey`), each uploaded log also carries a random per-launch session id, the OS name/version and locale, the SDK version, and — only if you provide them — your app version/build/flavor and the tester set with `ApiStudio.setUser`.
 
+App analytics (also `apiKey`, on unless `enableAnalytics: false`) sends session starts, screen names and your `trackEvent` events, with a random id that stays the same for the install, a session id, the platform and OS version, the SDK version and your app version/build. Event parameters and screen names are sent as you pass them, **without redaction**, so keep personal data and secrets out of them.
+
 **Where it goes:**
 
 | Destination | When |
 |---|---|
 | Local storage on the device (`hive_ce`, unencrypted, `<app documents>/api_studio`; bodies in a separate box read only when a log is opened) | Whenever API Studio is enabled |
 | Upload queue on the device (same folder) holding redacted logs not yet accepted by the cloud, at most 1,000 | Only if you pass `apiKey` |
+| Analytics queue on the device (same folder): events not yet accepted by the cloud, at most 1,000, and the random install id | Only if you pass `apiKey`, unless `enableAnalytics: false` |
 | Activity trail on the device (same folder): screen names, tap labels, API call summaries, crash stack traces, at most 2,000 entries / 7 days by default | Only if you pass `activityTrail` |
 | Wherever the user shares a problem report | Only when they tap **Send** in the report dialog (or you call `shareSupportReport`) |
 | [apistudio.cloud](https://apistudio.cloud/?utm_source=pubdev&utm_medium=readme) | Only if you pass `apiKey` |

@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.5.1
 
 ### ✨ Added
 - **App analytics for the portal's Analytics page.** With an API key, the SDK sends `session_start` (on launch, and after 30 minutes or more in the background), a `screen_view` for every screen `ApiStudioNavigatorObserver` sees, and your own events from the new `ApiStudio.trackEvent(name, parameters: ...)`. `ApiStudio.trackScreen(name)` covers tabs, sheets and unnamed routes. Users are counted by a random id kept on the device. Events are queued on disk and sent in batches every 30 s and when the app goes to the background. Turn it off with `initialize(enableAnalytics: false)`.
+
+### ⚠️ When you upgrade
+- **Analytics is on by default wherever API Studio is enabled with an `apiKey`**, including with `uploadLogs: false`. If your app should not send it, pass `enableAnalytics: false`. Review your app's privacy policy and store data-safety answers if you keep it on in production.
+
+### 🔄 Changed
+- Links to the cloud dashboard carry fixed `utm_*` tags, so the portal can count visits from the SDK and the README. No app, user or device data is added.
 
 ## 1.5.0
 
